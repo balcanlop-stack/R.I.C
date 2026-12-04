@@ -41,6 +41,11 @@ public class PeriodoService {
                 if (periodo.getFechaInicio() != null
                         && periodo.getFechaFin() != null) {
 
+                    periodoDAO.bloquearNivel(
+                            conexion,
+                            periodo.getIdNivel()
+                    );
+
                     boolean existeSolapamiento =
                             periodoDAO.existeSolapamiento(
                                     conexion,
@@ -415,6 +420,11 @@ public class PeriodoService {
 
                 if (nuevaFechaInicio != null && nuevaFechaFin != null) {
 
+                    periodoDAO.bloquearNivel(
+                            conexion,
+                            periodo.getIdNivel()
+                    );
+
                     boolean existeSolapamiento =
                             periodoDAO.existeSolapamiento(
                                     conexion,
@@ -569,6 +579,11 @@ public class PeriodoService {
                             "La fecha de inicio debe ser posterior a la fecha actual."
                     );
                 }
+
+                periodoDAO.bloquearNivel(
+                        conexion,
+                        periodo.getIdNivel()
+                );
 
                 // Comprobar que no existan fechas superpuestas.
                 boolean existeSolapamiento = periodoDAO.existeSolapamiento(
