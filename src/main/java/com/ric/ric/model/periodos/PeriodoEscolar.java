@@ -35,8 +35,11 @@ public class PeriodoEscolar {
     }
 
     public boolean isCerrado() {
-        return estado == Estado.CERRADO
-                || estado == Estado.ELIMINADO;
+        return estado == Estado.CERRADO;
+    }
+
+    public boolean isEliminado() {
+        return estado == Estado.ELIMINADO;
     }
 
     public boolean contieneFecha(LocalDate fecha) {
@@ -53,7 +56,8 @@ public class PeriodoEscolar {
 
     public boolean tieneFechasCompletas() {
         return fechaInicio != null
-                && fechaFin != null;
+                && fechaFin != null
+                && fechaLimiteCaptura != null;
     }
 
     // Getters y setters

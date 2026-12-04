@@ -323,8 +323,13 @@ public class PeriodoDAO {
                 )
         );
 
+        java.sql.Timestamp fechaCreacion =
+                resultado.getTimestamp("fecha_creacion");
+
         periodo.setFechaCreacion(
-                resultado.getTimestamp("fecha_creacion").toLocalDateTime()
+                fechaCreacion != null
+                        ? fechaCreacion.toLocalDateTime()
+                        : null
         );
 
         periodo.setIdUsuarioCreacion(
