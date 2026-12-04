@@ -39,13 +39,7 @@ public class PeriodoDAO {
             "SELECT * FROM periodos WHERE estado = ? " +
                     "ORDER BY fecha_inicio";
 
-    private static final String ACTUALIZAR =
-            "UPDATE periodos SET " +
-                    "id_nivel = ?, id_ciclo = ?, numero_periodo = ?, " +
-                    "nombre = ?, fecha_inicio = ?, fecha_fin = ?, " +
-                    "fecha_limite_captura = ?, version_fecha_limite = ?, " +
-                    "estado = ? " +
-                    "WHERE id_periodo = ?";
+
 
 
     // =====================================================
@@ -214,33 +208,6 @@ public class PeriodoDAO {
     }
 
 
-    // =====================================================
-    // ACTUALIZAR PERIODO
-    // =====================================================
-
-    public boolean actualizar(
-            Connection conexion,
-            PeriodoEscolar periodo) throws SQLException {
-
-        try (PreparedStatement sentencia =
-                     conexion.prepareStatement(ACTUALIZAR)) {
-
-            sentencia.setInt(1, periodo.getIdNivel());
-            sentencia.setInt(2, periodo.getIdCiclo());
-            sentencia.setInt(3, periodo.getNumeroPeriodo());
-            sentencia.setString(4, periodo.getNombre());
-
-            establecerFecha(sentencia, 5, periodo.getFechaInicio());
-            establecerFecha(sentencia, 6, periodo.getFechaFin());
-            establecerFecha(sentencia, 7, periodo.getFechaLimiteCaptura());
-
-            sentencia.setInt(8, periodo.getVersionFechaLimite());
-            sentencia.setString(9, periodo.getEstado().name());
-            sentencia.setInt(10, periodo.getIdPeriodo());
-
-            return sentencia.executeUpdate() > 0;
-        }
-    }
 
 
     // =====================================================
