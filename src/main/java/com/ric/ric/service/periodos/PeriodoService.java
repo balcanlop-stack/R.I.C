@@ -405,6 +405,8 @@ public class PeriodoService {
                     );
                 }
 
+                // Los periodos que ya fueron programados deben conservar
+                // sus tres fechas completas.
                 if (periodo.getEstado() != PeriodoEscolar.Estado.PLANIFICADO) {
 
                     if (nuevaFechaInicio == null
@@ -416,6 +418,17 @@ public class PeriodoService {
                                         + "deben conservar las tres fechas completas."
                         );
                     }
+                }
+
+                // Los periodos ABIERTO deben modificar su fecha límite
+                // exclusivamente mediante ampliarFechaLimite().
+                if (periodo.getEstado() == PeriodoEscolar.Estado.ABIERTO
+                        && !nuevaFechaLimite.equals(periodo.getFechaLimiteCaptura())) {
+
+                    throw new IllegalArgumentException(
+                            "La fecha límite de un periodo ABIERTO debe modificarse "
+                                    + "mediante la operación de ampliación de plazo."
+                    );
                 }
 
                 if (nuevaFechaInicio != null && nuevaFechaFin != null) {
@@ -563,6 +576,12 @@ public class PeriodoService {
 
                     throw new IllegalArgumentException(
                             "El periodo debe tener las tres fechas completas para programarse."
+                    );
+                }
+
+                if (periodo.getFechaInicio().isAfter(LocalDate.now())) {
+                    throw new IllegalArgumentException(
+                            "No se puede reabrir un periodo antes de su fecha de inicio."
                     );
                 }
 
@@ -1293,6 +1312,12 @@ public class PeriodoService {
 
         // Debe tener una fecha límite registrada.
         if (periodo.getFechaLimiteCaptura() == null) {
+            return false;
+        }
+
+        // La captura no puede comenzar antes del inicio del periodo.
+        if (periodo.getFechaInicio() == null
+                || LocalDate.now().isBefore(periodo.getFechaInicio())) {
             return false;
         }
 
