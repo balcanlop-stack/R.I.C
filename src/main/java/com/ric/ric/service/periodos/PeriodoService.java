@@ -1263,9 +1263,18 @@ public class PeriodoService {
                             HistorialPeriodo.OrigenMovimiento.SISTEMA
                     );
 
-                    historialPeriodoDAO.guardar(conexion, historial);
+                    try {
+                        historialPeriodoDAO.guardar(conexion, historial);
+                        cantidadRegistrada++;
 
-                    cantidadRegistrada++;
+                    } catch (SQLException e) {
+
+                        if (esVencimientoDuplicado(e)) {
+                            continue;
+                        }
+
+                        throw e;
+                    }
                 }
 
                 conexion.commit();
@@ -1326,4 +1335,29 @@ public class PeriodoService {
                 periodo.getFechaLimiteCaptura()
         );
     }
+
+    private boolean esVencimientoDuplicado(SQLException excepcion) {
+
+        SQLException actual = excepcion;
+
+        while (actual != null) {
+
+            boolean esClaveDuplicada = actual.getErrorCode() == 1062;
+
+            String mensaje = actual.getMessage();
+
+            boolean esRestriccionVencimiento =
+                    mensaje != null
+                            && mensaje.contains("uq_vencimiento_version");
+
+            if (esClaveDuplicada && esRestriccionVencimiento) {
+                return true;
+            }
+
+            actual = actual.getNextException();
+        }
+
+        return false;
+    }
+
 }
