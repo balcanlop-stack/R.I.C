@@ -8,10 +8,14 @@ module com.ric.ric {
     requires java.sql;
     requires mysql.connector.j;
 
+    // Registro de errores técnicos
+    requires java.logging;
+
     // Acceso de JavaFX a los controladores
     opens com.ric.ric to javafx.fxml;
     opens com.ric.ric.controller.login to javafx.fxml;
     opens com.ric.ric.controller.calificaciones to javafx.fxml;
+    opens com.ric.ric.controller.director to javafx.fxml;
 
     // Paquetes principales
     exports com.ric.ric;
