@@ -16,7 +16,7 @@ import java.util.Optional;
 public class GrupoDirectorDAO {
 
     // =====================================================
-    // CONSULTAS SQL
+    // CONSULTA SQL BASE
     // =====================================================
 
     private static final String SELECT_BASE = """
@@ -38,12 +38,23 @@ public class GrupoDirectorDAO {
                 ON gr.id_nivel = ne.id_nivel
             """;
 
+
+    // =====================================================
+    // ORDENAMIENTO
+    // =====================================================
+
     private static final String ORDENAR = """
-            ORDER BY ce.nombre,
-                     ne.nombre,
-                     gr.nombre,
-                     g.nombre
+            ORDER BY
+                ce.nombre,
+                ne.nombre,
+                gr.nombre,
+                g.nombre
             """;
+
+
+    // =====================================================
+    // REGISTRAR GRUPO
+    // =====================================================
 
     private static final String INSERTAR = """
             INSERT INTO grupos (
@@ -55,17 +66,28 @@ public class GrupoDirectorDAO {
             VALUES (?, ?, ?, ?)
             """;
 
+
+    // =====================================================
+    // CONSULTAS DE BUSQUEDA
+    // =====================================================
+
     private static final String BUSCAR_POR_ID =
             SELECT_BASE + """
                     WHERE g.id_grupo = ?
                     """;
 
-    private static final String BUSCAR_POR_NOMBRE_GRADO_CICLO =
+    private static final String
+            BUSCAR_POR_NOMBRE_GRADO_CICLO =
             SELECT_BASE + """
                     WHERE g.nombre = ?
                       AND g.id_grado = ?
                       AND g.id_ciclo = ?
                     """;
+
+
+    // =====================================================
+    // CONSULTAS DE LISTADO
+    // =====================================================
 
     private static final String LISTAR_TODOS =
             SELECT_BASE + ORDENAR;
@@ -85,17 +107,34 @@ public class GrupoDirectorDAO {
                     WHERE g.estado = ?
                     """ + ORDENAR;
 
+
+    // =====================================================
+    // COMPROBAR EXISTENCIA DE GRADO
+    // =====================================================
+
     private static final String EXISTE_GRADO = """
             SELECT 1
             FROM grados
             WHERE id_grado = ?
+            LIMIT 1
             """;
+
+
+    // =====================================================
+    // COMPROBAR EXISTENCIA DE CICLO ESCOLAR
+    // =====================================================
 
     private static final String EXISTE_CICLO = """
             SELECT 1
             FROM ciclos_escolares
             WHERE id_ciclo = ?
+            LIMIT 1
             """;
+
+
+    // =====================================================
+    // BLOQUEAR REGISTRO DEL GRUPO
+    // =====================================================
 
     private static final String BLOQUEAR_GRUPO = """
             SELECT id_grupo
@@ -104,11 +143,32 @@ public class GrupoDirectorDAO {
             FOR UPDATE
             """;
 
+
+    // =====================================================
+    // CONSULTAR GRUPO MEDIANTE LECTURA ACTUAL
+    // =====================================================
+
+    private static final String
+            BUSCAR_POR_ID_PARA_ACTUALIZAR =
+            BUSCAR_POR_ID + """
+                    FOR UPDATE OF g
+                    """;
+
+
+    // =====================================================
+    // MODIFICAR GRUPO
+    // =====================================================
+
     private static final String MODIFICAR_GRUPO = """
             UPDATE grupos
             SET nombre = ?
             WHERE id_grupo = ?
             """;
+
+
+    // =====================================================
+    // CAMBIAR ESTADO DEL GRUPO
+    // =====================================================
 
     private static final String CAMBIAR_ESTADO = """
             UPDATE grupos
@@ -116,6 +176,11 @@ public class GrupoDirectorDAO {
             WHERE id_grupo = ?
               AND estado <> ?
             """;
+
+
+    // =====================================================
+    // COMPROBAR NOMBRE DUPLICADO
+    // =====================================================
 
     private static final String EXISTE_NOMBRE_DUPLICADO = """
             SELECT 1
@@ -127,8 +192,14 @@ public class GrupoDirectorDAO {
             LIMIT 1
             """;
 
-    private static final String TIENE_INSCRIPCIONES_ACTIVAS = """
-            SELECT 1
+
+    // =====================================================
+    // COMPROBAR INSCRIPCIONES ACTIVAS
+    // =====================================================
+
+    private static final String
+            TIENE_INSCRIPCIONES_ACTIVAS = """
+            SELECT id_alumno_grupo
             FROM alumnos_grupos
             WHERE id_grupo = ?
               AND estado = TRUE
@@ -136,7 +207,25 @@ public class GrupoDirectorDAO {
             LIMIT 1
             """;
 
-    private static final String TIENE_ASIGNACIONES_DOCENTES_ACTIVAS = """
+
+    // =====================================================
+    // COMPROBAR INSCRIPCIONES ACTIVAS EN TRANSACCION
+    // =====================================================
+
+    private static final String
+            TIENE_INSCRIPCIONES_ACTIVAS_PARA_ACTUALIZAR =
+            TIENE_INSCRIPCIONES_ACTIVAS + """
+                    FOR UPDATE
+                    """;
+
+
+    // =====================================================
+    // CONSULTA ANTERIOR DE ASIGNACIONES DOCENTES ACTIVAS
+    // Se conserva por compatibilidad.
+    // =====================================================
+
+    private static final String
+            TIENE_ASIGNACIONES_DOCENTES_ACTIVAS = """
             SELECT 1
             FROM asignaciones_docentes
             WHERE id_grupo = ?
@@ -150,7 +239,39 @@ public class GrupoDirectorDAO {
 
 
     // =====================================================
-    // REGISTRAR GRUPO
+    // NUEVA CONSULTA DE ASIGNACIONES DOCENTES PENDIENTES
+    //
+    // OPCION A: BLOQUEO ESTRICTO
+    //
+    // 1 = PROGRAMADA
+    // 2 = ACTIVA
+    //
+    // No se excluyen asignaciones vencidas.
+    // =====================================================
+
+    private static final String
+            TIENE_ASIGNACIONES_DOCENTES_PENDIENTES = """
+            SELECT id_asignacion
+            FROM asignaciones_docentes
+            WHERE id_grupo = ?
+              AND estado IN (1, 2)
+            LIMIT 1
+            """;
+
+
+    // =====================================================
+    // CONSULTA TRANSACCIONAL DE ASIGNACIONES PENDIENTES
+    // =====================================================
+
+    private static final String
+            TIENE_ASIGNACIONES_PENDIENTES_PARA_ACTUALIZAR =
+            TIENE_ASIGNACIONES_DOCENTES_PENDIENTES + """
+                    FOR UPDATE
+                    """;
+
+
+    // =====================================================
+    // GUARDAR GRUPO
     // =====================================================
 
     public GrupoDirector guardar(
@@ -158,68 +279,65 @@ public class GrupoDirectorDAO {
             throws SQLException {
 
         try (Connection conexion =
-                     ConexionDB.obtenerConexion()) {
+                     ConexionDB.obtenerConexion();
 
-            int idGenerado;
+             PreparedStatement sentencia =
+                     conexion.prepareStatement(
+                             INSERTAR,
+                             Statement.RETURN_GENERATED_KEYS)) {
 
-            try (PreparedStatement sentencia =
-                         conexion.prepareStatement(
-                                 INSERTAR,
-                                 Statement.RETURN_GENERATED_KEYS)) {
+            sentencia.setInt(
+                    1,
+                    grupo.getIdGrado()
+            );
 
-                sentencia.setInt(
-                        1, grupo.getIdGrado()
+            sentencia.setInt(
+                    2,
+                    grupo.getIdCiclo()
+            );
+
+            sentencia.setString(
+                    3,
+                    grupo.getNombre()
+            );
+
+            sentencia.setBoolean(
+                    4,
+                    grupo.getEstado()
+            );
+
+            if (sentencia.executeUpdate() != 1) {
+
+                throw new SQLException(
+                        "No se pudo registrar el grupo."
                 );
+            }
 
-                sentencia.setInt(
-                        2, grupo.getIdCiclo()
-                );
+            try (ResultSet claves =
+                         sentencia.getGeneratedKeys()) {
 
-                sentencia.setString(
-                        3, grupo.getNombre()
-                );
-
-                sentencia.setBoolean(
-                        4, grupo.getEstado()
-                );
-
-                int filasAfectadas =
-                        sentencia.executeUpdate();
-
-                if (filasAfectadas != 1) {
+                if (!claves.next()) {
 
                     throw new SQLException(
-                            "No se pudo registrar el grupo."
+                            "No se obtuvo el identificador "
+                                    + "del grupo registrado."
                     );
                 }
 
-                try (ResultSet resultado =
-                             sentencia.getGeneratedKeys()) {
+                int idGrupo = claves.getInt(1);
 
-                    if (resultado.next()) {
+                grupo.setIdGrupo(idGrupo);
 
-                        idGenerado = resultado.getInt(1);
-
-                    } else {
-
-                        throw new SQLException(
-                                "No se pudo obtener "
-                                        + "el ID del grupo."
-                        );
-                    }
-                }
+                return buscarPorId(
+                        conexion,
+                        idGrupo
+                ).orElseThrow(
+                        () -> new SQLException(
+                                "No se pudo recuperar "
+                                        + "el grupo registrado."
+                        )
+                );
             }
-
-            grupo.setIdGrupo(idGenerado);
-
-            return buscarPorId(
-                    conexion,
-                    idGenerado
-            ).orElseThrow(() ->
-                    new SQLException(
-                            "El grupo fue registrado, "
-                                    + "pero no pudo recuperarse."
-                    ));
         }
     }
 
@@ -247,25 +365,11 @@ public class GrupoDirectorDAO {
             int idGrupo)
             throws SQLException {
 
-        try (PreparedStatement sentencia =
-                     conexion.prepareStatement(
-                             BUSCAR_POR_ID)) {
-
-            sentencia.setInt(1, idGrupo);
-
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                if (resultado.next()) {
-
-                    return Optional.of(
-                            mapearGrupo(resultado)
-                    );
-                }
-            }
-        }
-
-        return Optional.empty();
+        return buscarPorIdentificador(
+                conexion,
+                BUSCAR_POR_ID,
+                idGrupo
+        );
     }
 
 
@@ -273,7 +377,8 @@ public class GrupoDirectorDAO {
     // BUSCAR GRUPO POR NOMBRE, GRADO Y CICLO
     // =====================================================
 
-    public Optional<GrupoDirector> buscarPorNombreGradoCiclo(
+    public Optional<GrupoDirector>
+    buscarPorNombreGradoCiclo(
             String nombre,
             int idGrado,
             int idCiclo)
@@ -286,9 +391,20 @@ public class GrupoDirectorDAO {
                      conexion.prepareStatement(
                              BUSCAR_POR_NOMBRE_GRADO_CICLO)) {
 
-            sentencia.setString(1, nombre);
-            sentencia.setInt(2, idGrado);
-            sentencia.setInt(3, idCiclo);
+            sentencia.setString(
+                    1,
+                    nombre
+            );
+
+            sentencia.setInt(
+                    2,
+                    idGrado
+            );
+
+            sentencia.setInt(
+                    3,
+                    idCiclo
+            );
 
             try (ResultSet resultado =
                          sentencia.executeQuery()) {
@@ -313,33 +429,20 @@ public class GrupoDirectorDAO {
     public List<GrupoDirector> listarTodos()
             throws SQLException {
 
-        List<GrupoDirector> grupos =
-                new ArrayList<>();
-
         try (Connection conexion =
                      ConexionDB.obtenerConexion();
 
              PreparedStatement sentencia =
                      conexion.prepareStatement(
-                             LISTAR_TODOS);
+                             LISTAR_TODOS)) {
 
-             ResultSet resultado =
-                     sentencia.executeQuery()) {
-
-            while (resultado.next()) {
-
-                grupos.add(
-                        mapearGrupo(resultado)
-                );
-            }
+            return ejecutarListado(sentencia);
         }
-
-        return grupos;
     }
 
 
     // =====================================================
-    // LISTAR GRUPOS POR CICLO
+    // LISTAR GRUPOS POR CICLO ESCOLAR
     // =====================================================
 
     public List<GrupoDirector> listarPorCiclo(
@@ -376,9 +479,6 @@ public class GrupoDirectorDAO {
             boolean estado)
             throws SQLException {
 
-        List<GrupoDirector> grupos =
-                new ArrayList<>();
-
         try (Connection conexion =
                      ConexionDB.obtenerConexion();
 
@@ -386,26 +486,18 @@ public class GrupoDirectorDAO {
                      conexion.prepareStatement(
                              LISTAR_POR_ESTADO)) {
 
-            sentencia.setBoolean(1, estado);
+            sentencia.setBoolean(
+                    1,
+                    estado
+            );
 
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                while (resultado.next()) {
-
-                    grupos.add(
-                            mapearGrupo(resultado)
-                    );
-                }
-            }
+            return ejecutarListado(sentencia);
         }
-
-        return grupos;
     }
 
 
     // =====================================================
-    // COMPROBAR EXISTENCIA DEL GRADO
+    // COMPROBAR EXISTENCIA DE GRADO
     // =====================================================
 
     public boolean existeGrado(
@@ -436,7 +528,7 @@ public class GrupoDirectorDAO {
 
 
     // =====================================================
-    // COMPROBAR EXISTENCIA DEL CICLO
+    // COMPROBAR EXISTENCIA DE CICLO ESCOLAR
     // =====================================================
 
     public boolean existeCiclo(
@@ -470,37 +562,32 @@ public class GrupoDirectorDAO {
     // BUSCAR Y BLOQUEAR GRUPO
     // =====================================================
 
-    public Optional<GrupoDirector> buscarPorIdParaActualizar(
+    public Optional<GrupoDirector>
+    buscarPorIdParaActualizar(
             Connection conexion,
             int idGrupo)
             throws SQLException {
 
-        if (conexion.getAutoCommit()) {
+        validarTransaccion(conexion);
 
-            throw new SQLException(
-                    "El bloqueo del grupo requiere "
-                            + "una transacción activa."
-            );
-        }
+        validarIdGrupo(idGrupo);
 
-        try (PreparedStatement sentencia =
-                     conexion.prepareStatement(
-                             BLOQUEAR_GRUPO)) {
+        // Bloquear primero el registro principal.
 
-            sentencia.setInt(1, idGrupo);
-
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                if (!resultado.next()) {
-
-                    return Optional.empty();
-                }
-            }
-        }
-
-        return buscarPorId(
+        if (!existeRegistro(
                 conexion,
+                BLOQUEAR_GRUPO,
+                idGrupo)) {
+
+            return Optional.empty();
+        }
+
+        // Recuperar el estado actual del grupo
+        // mediante una lectura con bloqueo.
+
+        return buscarPorIdentificador(
+                conexion,
+                BUSCAR_POR_ID_PARA_ACTUALIZAR,
                 idGrupo
         );
     }
@@ -513,25 +600,26 @@ public class GrupoDirectorDAO {
     public boolean modificarGrupo(
             Connection conexion,
             int idGrupo,
-            String nuevoNombre)
+            String nombre)
             throws SQLException {
+
+        validarTransaccion(conexion);
 
         try (PreparedStatement sentencia =
                      conexion.prepareStatement(
                              MODIFICAR_GRUPO)) {
 
             sentencia.setString(
-                    1, nuevoNombre
+                    1,
+                    nombre
             );
 
             sentencia.setInt(
-                    2, idGrupo
+                    2,
+                    idGrupo
             );
 
-            int filasAfectadas =
-                    sentencia.executeUpdate();
-
-            return filasAfectadas == 1;
+            return sentencia.executeUpdate() == 1;
         }
     }
 
@@ -546,26 +634,28 @@ public class GrupoDirectorDAO {
             boolean nuevoEstado)
             throws SQLException {
 
+        validarTransaccion(conexion);
+
         try (PreparedStatement sentencia =
                      conexion.prepareStatement(
                              CAMBIAR_ESTADO)) {
 
             sentencia.setBoolean(
-                    1, nuevoEstado
+                    1,
+                    nuevoEstado
             );
 
             sentencia.setInt(
-                    2, idGrupo
+                    2,
+                    idGrupo
             );
 
             sentencia.setBoolean(
-                    3, nuevoEstado
+                    3,
+                    nuevoEstado
             );
 
-            int filasAfectadas =
-                    sentencia.executeUpdate();
-
-            return filasAfectadas == 1;
+            return sentencia.executeUpdate() == 1;
         }
     }
 
@@ -579,17 +669,32 @@ public class GrupoDirectorDAO {
             String nombre,
             int idGrado,
             int idCiclo,
-            int idGrupoActual)
+            int idGrupoExcluir)
             throws SQLException {
 
         try (PreparedStatement sentencia =
                      conexion.prepareStatement(
                              EXISTE_NOMBRE_DUPLICADO)) {
 
-            sentencia.setString(1, nombre);
-            sentencia.setInt(2, idGrado);
-            sentencia.setInt(3, idCiclo);
-            sentencia.setInt(4, idGrupoActual);
+            sentencia.setString(
+                    1,
+                    nombre
+            );
+
+            sentencia.setInt(
+                    2,
+                    idGrado
+            );
+
+            sentencia.setInt(
+                    3,
+                    idCiclo
+            );
+
+            sentencia.setInt(
+                    4,
+                    idGrupoExcluir
+            );
 
             try (ResultSet resultado =
                          sentencia.executeQuery()) {
@@ -608,24 +713,38 @@ public class GrupoDirectorDAO {
             int idGrupo)
             throws SQLException {
 
+        validarIdGrupo(idGrupo);
+
         try (Connection conexion =
                      ConexionDB.obtenerConexion()) {
 
-            return tieneInscripcionesActivas(
+            return existeRegistro(
                     conexion,
+                    TIENE_INSCRIPCIONES_ACTIVAS,
                     idGrupo
             );
         }
     }
+
+
+    // =====================================================
+    // COMPROBAR INSCRIPCIONES ACTIVAS EN TRANSACCION
+    //
+    // El Service debe bloquear primero al grupo.
+    // =====================================================
 
     public boolean tieneInscripcionesActivas(
             Connection conexion,
             int idGrupo)
             throws SQLException {
 
+        validarIdGrupo(idGrupo);
+
+        validarTransaccion(conexion);
+
         return existeRegistro(
                 conexion,
-                TIENE_INSCRIPCIONES_ACTIVAS,
+                TIENE_INSCRIPCIONES_ACTIVAS_PARA_ACTUALIZAR,
                 idGrupo
         );
     }
@@ -633,6 +752,8 @@ public class GrupoDirectorDAO {
 
     // =====================================================
     // COMPROBAR ASIGNACIONES DOCENTES ACTIVAS
+    //
+    // Se conserva el comportamiento anterior.
     // =====================================================
 
     public boolean tieneAsignacionesDocentesActivas(
@@ -663,7 +784,114 @@ public class GrupoDirectorDAO {
 
 
     // =====================================================
-    // METODO AUXILIAR PARA COMPROBAR EXISTENCIA
+    // NUEVO: COMPROBAR ASIGNACIONES DOCENTES PENDIENTES
+    // =====================================================
+
+    public boolean tieneAsignacionesDocentesPendientes(
+            int idGrupo)
+            throws SQLException {
+
+        validarIdGrupo(idGrupo);
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            return existeRegistro(
+                    conexion,
+                    TIENE_ASIGNACIONES_DOCENTES_PENDIENTES,
+                    idGrupo
+            );
+        }
+    }
+
+
+    // =====================================================
+    // NUEVO: COMPROBAR ASIGNACIONES PENDIENTES
+    // DENTRO DE UNA TRANSACCION
+    //
+    // El Service debe bloquear primero al grupo.
+    // =====================================================
+
+    public boolean tieneAsignacionesDocentesPendientes(
+            Connection conexion,
+            int idGrupo)
+            throws SQLException {
+
+        validarIdGrupo(idGrupo);
+
+        validarTransaccion(conexion);
+
+        return existeRegistro(
+                conexion,
+                TIENE_ASIGNACIONES_PENDIENTES_PARA_ACTUALIZAR,
+                idGrupo
+        );
+    }
+
+
+    // =====================================================
+    // METODO AUXILIAR: BUSCAR POR IDENTIFICADOR
+    // =====================================================
+
+    private Optional<GrupoDirector>
+    buscarPorIdentificador(
+            Connection conexion,
+            String consulta,
+            int identificador)
+            throws SQLException {
+
+        try (PreparedStatement sentencia =
+                     conexion.prepareStatement(consulta)) {
+
+            sentencia.setInt(
+                    1,
+                    identificador
+            );
+
+            try (ResultSet resultado =
+                         sentencia.executeQuery()) {
+
+                if (resultado.next()) {
+
+                    return Optional.of(
+                            mapearGrupo(resultado)
+                    );
+                }
+            }
+        }
+
+        return Optional.empty();
+    }
+
+
+    // =====================================================
+    // METODO AUXILIAR: LISTAR POR IDENTIFICADOR
+    // =====================================================
+
+    private List<GrupoDirector>
+    listarPorIdentificador(
+            String consulta,
+            int identificador)
+            throws SQLException {
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion();
+
+             PreparedStatement sentencia =
+                     conexion.prepareStatement(consulta)) {
+
+            sentencia.setInt(
+                    1,
+                    identificador
+            );
+
+            return ejecutarListado(sentencia);
+        }
+    }
+
+
+    // =====================================================
+    // METODO AUXILIAR: COMPROBAR EXISTENCIA
     // =====================================================
 
     private boolean existeRegistro(
@@ -676,7 +904,8 @@ public class GrupoDirectorDAO {
                      conexion.prepareStatement(consulta)) {
 
             sentencia.setInt(
-                    1, identificador
+                    1,
+                    identificador
             );
 
             try (ResultSet resultado =
@@ -689,40 +918,71 @@ public class GrupoDirectorDAO {
 
 
     // =====================================================
-    // METODO AUXILIAR PARA LISTAR GRUPOS
+    // METODO AUXILIAR: EJECUTAR LISTADO
     // =====================================================
 
-    private List<GrupoDirector> listarPorIdentificador(
-            String consulta,
-            int identificador)
+    private List<GrupoDirector> ejecutarListado(
+            PreparedStatement sentencia)
             throws SQLException {
 
         List<GrupoDirector> grupos =
                 new ArrayList<>();
 
-        try (Connection conexion =
-                     ConexionDB.obtenerConexion();
+        try (ResultSet resultado =
+                     sentencia.executeQuery()) {
 
-             PreparedStatement sentencia =
-                     conexion.prepareStatement(consulta)) {
+            while (resultado.next()) {
 
-            sentencia.setInt(
-                    1, identificador
-            );
-
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                while (resultado.next()) {
-
-                    grupos.add(
-                            mapearGrupo(resultado)
-                    );
-                }
+                grupos.add(
+                        mapearGrupo(resultado)
+                );
             }
         }
 
         return grupos;
+    }
+
+
+    // =====================================================
+    // VALIDAR IDENTIFICADOR DEL GRUPO
+    // =====================================================
+
+    private void validarIdGrupo(
+            int idGrupo) {
+
+        if (idGrupo <= 0) {
+
+            throw new IllegalArgumentException(
+                    "El ID del grupo debe "
+                            + "ser mayor que cero."
+            );
+        }
+    }
+
+
+    // =====================================================
+    // VALIDAR TRANSACCION
+    // =====================================================
+
+    private void validarTransaccion(
+            Connection conexion)
+            throws SQLException {
+
+        if (conexion == null
+                || conexion.isClosed()) {
+
+            throw new SQLException(
+                    "La conexión no está disponible."
+            );
+        }
+
+        if (conexion.getAutoCommit()) {
+
+            throw new SQLException(
+                    "La operación requiere "
+                            + "una transacción activa."
+            );
+        }
     }
 
 

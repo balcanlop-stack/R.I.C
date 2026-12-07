@@ -15,15 +15,10 @@ import java.util.regex.Pattern;
 public class ProfesorDirectorService {
 
     // =====================================================
-    // ATRIBUTOS
+    // ATRIBUTOS Y CONSTANTES
     // =====================================================
 
     private final ProfesorDirectorDAO profesorDAO;
-
-
-    // =====================================================
-    // CONSTANTES DE VALIDACION
-    // =====================================================
 
     private static final int MAX_NOMBRE = 100;
 
@@ -43,8 +38,7 @@ public class ProfesorDirectorService {
 
     public ProfesorDirectorService() {
 
-        this.profesorDAO =
-                new ProfesorDirectorDAO();
+        this(new ProfesorDirectorDAO());
     }
 
     public ProfesorDirectorService(
@@ -53,405 +47,11 @@ public class ProfesorDirectorService {
         if (profesorDAO == null) {
 
             throw new IllegalArgumentException(
-                    "El DAO de profesores no puede ser nulo."
+                    "El DAO de profesores es obligatorio."
             );
         }
 
         this.profesorDAO = profesorDAO;
-    }
-
-
-    // =====================================================
-    // MODIFICAR PROFESOR
-    // =====================================================
-
-    public ProfesorDirector modificarProfesor(
-            int idProfesor,
-            String nombre,
-            String correo,
-            String numeroEmpleado)
-            throws SQLException {
-
-        validarId(
-                idProfesor,
-                "profesor"
-        );
-
-        String nombreNormalizado =
-                normalizarNombre(nombre);
-
-        String correoNormalizado =
-                normalizarCorreo(correo);
-
-        String numeroNormalizado =
-                normalizarNumeroEmpleado(
-                        numeroEmpleado
-                );
-
-        try (Connection conexion =
-                     ConexionDB.obtenerConexion()) {
-
-            conexion.setAutoCommit(false);
-
-            try {
-
-                ProfesorDirector profesorActual =
-                        obtenerProfesorBloqueado(
-                                conexion,
-                                idProfesor
-                        );
-
-                int idUsuario =
-                        profesorActual.getIdUsuario();
-
-
-                // =========================================
-                // COMPROBAR CAMBIOS
-                // =========================================
-
-                boolean cambioNombre =
-                        !Objects.equals(
-                                profesorActual.getNombre(),
-                                nombreNormalizado
-                        );
-
-                boolean cambioCorreo =
-                        !Objects.equals(
-                                profesorActual.getCorreo(),
-                                correoNormalizado
-                        );
-
-                boolean cambioNumeroEmpleado =
-                        !Objects.equals(
-                                profesorActual.getNumeroEmpleado(),
-                                numeroNormalizado
-                        );
-
-
-                // Si no existen cambios, se conserva
-                // el registro original.
-
-                if (!cambioNombre
-                        && !cambioCorreo
-                        && !cambioNumeroEmpleado) {
-
-                    conexion.commit();
-
-                    return profesorActual;
-                }
-
-
-                // =========================================
-                // VALIDAR CORREO DUPLICADO
-                // =========================================
-
-                if (cambioCorreo
-                        && profesorDAO.existeCorreoDuplicado(
-                        conexion,
-                        correoNormalizado,
-                        idUsuario)) {
-
-                    throw new IllegalArgumentException(
-                            "El correo electrónico ya está "
-                                    + "registrado por otro usuario."
-                    );
-                }
-
-
-                // =========================================
-                // VALIDAR NUMERO DE EMPLEADO DUPLICADO
-                // =========================================
-
-                if (cambioNumeroEmpleado
-                        && profesorDAO
-                        .existeNumeroEmpleadoDuplicado(
-                                conexion,
-                                numeroNormalizado,
-                                idProfesor)) {
-
-                    throw new IllegalArgumentException(
-                            "El número de empleado ya está "
-                                    + "registrado por otro profesor."
-                    );
-                }
-
-
-                // =========================================
-                // MODIFICAR TABLA USUARIOS
-                // =========================================
-
-                if (cambioNombre || cambioCorreo) {
-
-                    boolean usuarioModificado =
-                            profesorDAO.modificarUsuario(
-                                    conexion,
-                                    idUsuario,
-                                    nombreNormalizado,
-                                    correoNormalizado
-                            );
-
-                    if (!usuarioModificado) {
-
-                        throw new SQLException(
-                                "No fue posible modificar "
-                                        + "la cuenta del profesor."
-                        );
-                    }
-                }
-
-
-                // =========================================
-                // MODIFICAR TABLA PROFESORES
-                // =========================================
-
-                if (cambioNumeroEmpleado) {
-
-                    boolean profesorModificado =
-                            profesorDAO.modificarProfesor(
-                                    conexion,
-                                    idProfesor,
-                                    numeroNormalizado
-                            );
-
-                    if (!profesorModificado) {
-
-                        throw new SQLException(
-                                "No fue posible modificar "
-                                        + "los datos laborales "
-                                        + "del profesor."
-                        );
-                    }
-                }
-
-
-                // =========================================
-                // RECUPERAR REGISTRO ACTUALIZADO
-                // =========================================
-
-                ProfesorDirector profesorActualizado =
-                        obtenerProfesorActualizado(
-                                conexion,
-                                idProfesor
-                        );
-
-                conexion.commit();
-
-                return profesorActualizado;
-
-            } catch (SQLException | RuntimeException e) {
-
-                revertirTransaccion(
-                        conexion,
-                        e
-                );
-
-                throw e;
-            }
-        }
-    }
-
-
-    // =====================================================
-    // ACTIVAR PROFESOR
-    // =====================================================
-
-    public ProfesorDirector activarProfesor(
-            int idProfesor)
-            throws SQLException {
-
-        validarId(
-                idProfesor,
-                "profesor"
-        );
-
-        try (Connection conexion =
-                     ConexionDB.obtenerConexion()) {
-
-            conexion.setAutoCommit(false);
-
-            try {
-
-                ProfesorDirector profesor =
-                        obtenerProfesorBloqueado(
-                                conexion,
-                                idProfesor
-                        );
-
-
-                // Si ya está activo, no se realizan cambios.
-
-                if (profesor.estaActivo()) {
-
-                    conexion.commit();
-
-                    return profesor;
-                }
-
-
-                // =========================================
-                // ACTIVAR CUENTA
-                // =========================================
-
-                boolean activado =
-                        profesorDAO.cambiarEstado(
-                                conexion,
-                                profesor.getIdUsuario(),
-                                ProfesorDirector.ACTIVO
-                        );
-
-                if (!activado) {
-
-                    throw new SQLException(
-                            "No fue posible activar "
-                                    + "al profesor."
-                    );
-                }
-
-
-                ProfesorDirector profesorActualizado =
-                        obtenerProfesorActualizado(
-                                conexion,
-                                idProfesor
-                        );
-
-                conexion.commit();
-
-                return profesorActualizado;
-
-            } catch (SQLException | RuntimeException e) {
-
-                revertirTransaccion(
-                        conexion,
-                        e
-                );
-
-                throw e;
-            }
-        }
-    }
-
-
-    // =====================================================
-    // DESACTIVAR PROFESOR
-    // =====================================================
-
-    public ProfesorDirector desactivarProfesor(
-            int idProfesor)
-            throws SQLException {
-
-        validarId(
-                idProfesor,
-                "profesor"
-        );
-
-        try (Connection conexion =
-                     ConexionDB.obtenerConexion()) {
-
-            conexion.setAutoCommit(false);
-
-            try {
-
-                ProfesorDirector profesor =
-                        obtenerProfesorBloqueado(
-                                conexion,
-                                idProfesor
-                        );
-
-
-                // Si ya está inactivo, no se realizan cambios.
-
-                if (profesor.estaInactivo()) {
-
-                    conexion.commit();
-
-                    return profesor;
-                }
-
-
-                // =========================================
-                // VALIDAR ASIGNACIONES DOCENTES ACTIVAS
-                // OPCION A
-                // =========================================
-
-                boolean tieneAsignaciones =
-                        profesorDAO
-                                .tieneAsignacionesDocentesActivas(
-                                        conexion,
-                                        idProfesor
-                                );
-
-                if (tieneAsignaciones) {
-
-                    throw new IllegalArgumentException(
-                            "No se puede desactivar al profesor "
-                                    + "porque tiene asignaciones "
-                                    + "docentes activas. "
-                                    + "Primero deben resolverse "
-                                    + "sus asignaciones."
-                    );
-                }
-
-
-                // =========================================
-                // DESACTIVAR CUENTA
-                // =========================================
-
-                boolean desactivado =
-                        profesorDAO.cambiarEstado(
-                                conexion,
-                                profesor.getIdUsuario(),
-                                ProfesorDirector.INACTIVO
-                        );
-
-                if (!desactivado) {
-
-                    throw new SQLException(
-                            "No fue posible desactivar "
-                                    + "al profesor."
-                    );
-                }
-
-
-                ProfesorDirector profesorActualizado =
-                        obtenerProfesorActualizado(
-                                conexion,
-                                idProfesor
-                        );
-
-                conexion.commit();
-
-                return profesorActualizado;
-
-            } catch (SQLException | RuntimeException e) {
-
-                revertirTransaccion(
-                        conexion,
-                        e
-                );
-
-                throw e;
-            }
-        }
-    }
-
-
-    // =====================================================
-    // COMPROBAR ASIGNACIONES DOCENTES ACTIVAS
-    // =====================================================
-
-    public boolean tieneAsignacionesDocentesActivas(
-            int idProfesor)
-            throws SQLException {
-
-        validarId(
-                idProfesor,
-                "profesor"
-        );
-
-        return profesorDAO
-                .tieneAsignacionesDocentesActivas(
-                        idProfesor
-                );
     }
 
 
@@ -501,11 +101,8 @@ public class ProfesorDirectorService {
             String correo)
             throws SQLException {
 
-        String correoNormalizado =
-                normalizarCorreo(correo);
-
         return profesorDAO.buscarPorCorreo(
-                correoNormalizado
+                normalizarCorreo(correo)
         );
     }
 
@@ -527,8 +124,8 @@ public class ProfesorDirectorService {
         if (numeroNormalizado == null) {
 
             throw new IllegalArgumentException(
-                    "Debe proporcionar un número "
-                            + "de empleado para realizar la búsqueda."
+                    "El número de empleado es obligatorio "
+                            + "para realizar la búsqueda."
             );
         }
 
@@ -597,11 +194,8 @@ public class ProfesorDirectorService {
             String correo)
             throws SQLException {
 
-        String correoNormalizado =
-                normalizarCorreo(correo);
-
         return profesorDAO.existeCorreo(
-                correoNormalizado
+                normalizarCorreo(correo)
         );
     }
 
@@ -631,7 +225,7 @@ public class ProfesorDirectorService {
 
 
     // =====================================================
-    // VALIDAR DATOS ADMINISTRATIVOS DEL PROFESOR
+    // VALIDAR DATOS DEL PROFESOR
     // =====================================================
 
     public void validarDatosProfesor(
@@ -640,8 +234,7 @@ public class ProfesorDirectorService {
         if (profesor == null) {
 
             throw new IllegalArgumentException(
-                    "Los datos del profesor "
-                            + "no pueden estar vacíos."
+                    "Los datos del profesor son obligatorios."
             );
         }
 
@@ -660,6 +253,390 @@ public class ProfesorDirectorService {
 
 
     // =====================================================
+    // MODIFICAR DATOS DEL PROFESOR
+    // =====================================================
+
+    public ProfesorDirector modificarProfesor(
+            int idProfesor,
+            String nombre,
+            String correo,
+            String numeroEmpleado)
+            throws SQLException {
+
+        validarId(
+                idProfesor,
+                "profesor"
+        );
+
+        String nombreNormalizado =
+                normalizarNombre(nombre);
+
+        String correoNormalizado =
+                normalizarCorreo(correo);
+
+        String numeroNormalizado =
+                normalizarNumeroEmpleado(
+                        numeroEmpleado
+                );
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            conexion.setAutoCommit(false);
+
+            try {
+
+                ProfesorDirector profesor =
+                        obtenerProfesorBloqueado(
+                                conexion,
+                                idProfesor
+                        );
+
+                boolean cambioNombre =
+                        !Objects.equals(
+                                profesor.getNombre(),
+                                nombreNormalizado
+                        );
+
+                boolean cambioCorreo =
+                        !Objects.equals(
+                                profesor.getCorreo(),
+                                correoNormalizado
+                        );
+
+                boolean cambioNumeroEmpleado =
+                        !Objects.equals(
+                                profesor.getNumeroEmpleado(),
+                                numeroNormalizado
+                        );
+
+                // No realizar actualizaciones innecesarias.
+
+                if (!cambioNombre
+                        && !cambioCorreo
+                        && !cambioNumeroEmpleado) {
+
+                    conexion.commit();
+
+                    return profesor;
+                }
+
+                // Validar que el correo no pertenezca
+                // a otro usuario.
+
+                if (cambioCorreo
+                        && profesorDAO.existeCorreoDuplicado(
+                        conexion,
+                        correoNormalizado,
+                        profesor.getIdUsuario())) {
+
+                    throw new IllegalArgumentException(
+                            "El correo electrónico "
+                                    + "ya está registrado."
+                    );
+                }
+
+                // Validar que el número de empleado
+                // no pertenezca a otro profesor.
+
+                if (cambioNumeroEmpleado
+                        && profesorDAO
+                        .existeNumeroEmpleadoDuplicado(
+                                conexion,
+                                numeroNormalizado,
+                                idProfesor)) {
+
+                    throw new IllegalArgumentException(
+                            "El número de empleado "
+                                    + "ya está registrado."
+                    );
+                }
+
+                // Actualizar los datos de la tabla usuarios.
+
+                if (cambioNombre || cambioCorreo) {
+
+                    boolean actualizado =
+                            profesorDAO.modificarUsuario(
+                                    conexion,
+                                    profesor.getIdUsuario(),
+                                    nombreNormalizado,
+                                    correoNormalizado
+                            );
+
+                    if (!actualizado) {
+
+                        throw new SQLException(
+                                "No se pudieron actualizar "
+                                        + "los datos del usuario."
+                        );
+                    }
+                }
+
+                // Actualizar los datos de la tabla profesores.
+
+                if (cambioNumeroEmpleado) {
+
+                    boolean actualizado =
+                            profesorDAO.modificarProfesor(
+                                    conexion,
+                                    idProfesor,
+                                    numeroNormalizado
+                            );
+
+                    if (!actualizado) {
+
+                        throw new SQLException(
+                                "No se pudo actualizar "
+                                        + "el número de empleado."
+                        );
+                    }
+                }
+
+                ProfesorDirector resultado =
+                        obtenerProfesorActualizado(
+                                conexion,
+                                idProfesor
+                        );
+
+                conexion.commit();
+
+                return resultado;
+
+            } catch (SQLException | RuntimeException e) {
+
+                revertirTransaccion(
+                        conexion,
+                        e
+                );
+
+                throw e;
+            }
+        }
+    }
+
+
+    // =====================================================
+    // ACTIVAR PROFESOR
+    // =====================================================
+
+    public ProfesorDirector activarProfesor(
+            int idProfesor)
+            throws SQLException {
+
+        validarId(
+                idProfesor,
+                "profesor"
+        );
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            conexion.setAutoCommit(false);
+
+            try {
+
+                ProfesorDirector profesor =
+                        obtenerProfesorBloqueado(
+                                conexion,
+                                idProfesor
+                        );
+
+                // Si ya está activo, no modificar el registro.
+
+                if (profesor.estaActivo()) {
+
+                    conexion.commit();
+
+                    return profesor;
+                }
+
+                boolean actualizado =
+                        profesorDAO.cambiarEstado(
+                                conexion,
+                                profesor.getIdUsuario(),
+                                ProfesorDirector.ACTIVO
+                        );
+
+                if (!actualizado) {
+
+                    throw new SQLException(
+                            "No se pudo activar al profesor."
+                    );
+                }
+
+                ProfesorDirector resultado =
+                        obtenerProfesorActualizado(
+                                conexion,
+                                idProfesor
+                        );
+
+                conexion.commit();
+
+                return resultado;
+
+            } catch (SQLException | RuntimeException e) {
+
+                revertirTransaccion(
+                        conexion,
+                        e
+                );
+
+                throw e;
+            }
+        }
+    }
+
+
+    // =====================================================
+    // DESACTIVAR PROFESOR
+    //
+    // OPCION A: BLOQUEO ESTRICTO
+    //
+    // No se permite desactivar profesores con
+    // asignaciones docentes PROGRAMADAS o ACTIVAS,
+    // incluso cuando estas se encuentren vencidas.
+    // =====================================================
+
+    public ProfesorDirector desactivarProfesor(
+            int idProfesor)
+            throws SQLException {
+
+        validarId(
+                idProfesor,
+                "profesor"
+        );
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            conexion.setAutoCommit(false);
+
+            try {
+
+                // Bloquear primero el registro del profesor.
+
+                ProfesorDirector profesor =
+                        obtenerProfesorBloqueado(
+                                conexion,
+                                idProfesor
+                        );
+
+                // Si ya está inactivo, no realizar cambios.
+
+                if (profesor.estaInactivo()) {
+
+                    conexion.commit();
+
+                    return profesor;
+                }
+
+                // NUEVA VALIDACION:
+                // Comprobar asignaciones activas o programadas
+                // mediante una lectura transaccional.
+
+                if (profesorDAO
+                        .tieneAsignacionesDocentesPendientes(
+                                conexion,
+                                idProfesor)) {
+
+                    throw new IllegalArgumentException(
+                            "No se puede desactivar al profesor "
+                                    + profesor.getNombre()
+                                    + " porque tiene asignaciones "
+                                    + "docentes activas o programadas. "
+                                    + "Debe finalizar o cancelar "
+                                    + "las asignaciones pendientes "
+                                    + "antes de continuar."
+                    );
+                }
+
+                // Cambiar el estado únicamente cuando
+                // no existan asignaciones pendientes.
+
+                boolean actualizado =
+                        profesorDAO.cambiarEstado(
+                                conexion,
+                                profesor.getIdUsuario(),
+                                ProfesorDirector.INACTIVO
+                        );
+
+                if (!actualizado) {
+
+                    throw new SQLException(
+                            "No se pudo desactivar al profesor."
+                    );
+                }
+
+                ProfesorDirector resultado =
+                        obtenerProfesorActualizado(
+                                conexion,
+                                idProfesor
+                        );
+
+                conexion.commit();
+
+                return resultado;
+
+            } catch (SQLException | RuntimeException e) {
+
+                revertirTransaccion(
+                        conexion,
+                        e
+                );
+
+                throw e;
+            }
+        }
+    }
+
+
+    // =====================================================
+    // COMPROBAR ASIGNACIONES DOCENTES ACTIVAS
+    //
+    // Se conserva el comportamiento anterior
+    // para mantener la compatibilidad.
+    // =====================================================
+
+    public boolean tieneAsignacionesDocentesActivas(
+            int idProfesor)
+            throws SQLException {
+
+        validarId(
+                idProfesor,
+                "profesor"
+        );
+
+        return profesorDAO.tieneAsignacionesDocentesActivas(
+                idProfesor
+        );
+    }
+
+
+    // =====================================================
+    // NUEVO: COMPROBAR ASIGNACIONES DOCENTES PENDIENTES
+    //
+    // Detecta asignaciones PROGRAMADAS o ACTIVAS,
+    // independientemente de sus fechas.
+    // =====================================================
+
+    public boolean tieneAsignacionesDocentesPendientes(
+            int idProfesor)
+            throws SQLException {
+
+        validarId(
+                idProfesor,
+                "profesor"
+        );
+
+        return profesorDAO
+                .tieneAsignacionesDocentesPendientes(
+                        idProfesor
+                );
+    }
+
+
+    // =====================================================
     // OBTENER PROFESOR BLOQUEADO
     // =====================================================
 
@@ -668,18 +645,15 @@ public class ProfesorDirectorService {
             int idProfesor)
             throws SQLException {
 
-        return profesorDAO
-                .buscarPorIdParaActualizar(
-                        conexion,
-                        idProfesor
+        return profesorDAO.buscarPorIdParaActualizar(
+                conexion,
+                idProfesor
+        ).orElseThrow(
+                () -> new IllegalArgumentException(
+                        "No existe un profesor con el ID: "
+                                + idProfesor
                 )
-                .orElseThrow(
-                        () -> new IllegalArgumentException(
-                                "No existe un profesor "
-                                        + "con el ID: "
-                                        + idProfesor
-                        )
-                );
+        );
     }
 
 
@@ -692,17 +666,15 @@ public class ProfesorDirectorService {
             int idProfesor)
             throws SQLException {
 
-        return profesorDAO
-                .buscarPorId(
-                        conexion,
-                        idProfesor
+        return profesorDAO.buscarPorId(
+                conexion,
+                idProfesor
+        ).orElseThrow(
+                () -> new SQLException(
+                        "No se pudo recuperar "
+                                + "el profesor actualizado."
                 )
-                .orElseThrow(
-                        () -> new SQLException(
-                                "No fue posible recuperar "
-                                        + "el profesor actualizado."
-                        )
-                );
+        );
     }
 
 
@@ -724,12 +696,12 @@ public class ProfesorDirectorService {
         String nombreNormalizado =
                 nombre.strip();
 
-        if (nombreNormalizado.length()
-                > MAX_NOMBRE) {
+        if (nombreNormalizado.length() > MAX_NOMBRE) {
 
             throw new IllegalArgumentException(
-                    "El nombre del profesor no puede "
-                            + "superar los 100 caracteres."
+                    "El nombre no puede superar "
+                            + MAX_NOMBRE
+                            + " caracteres."
             );
         }
 
@@ -738,7 +710,7 @@ public class ProfesorDirectorService {
 
 
     // =====================================================
-    // VALIDAR Y NORMALIZAR CORREO
+    // NORMALIZAR Y VALIDAR CORREO
     // =====================================================
 
     private String normalizarCorreo(
@@ -755,12 +727,12 @@ public class ProfesorDirectorService {
         String correoNormalizado =
                 correo.strip();
 
-        if (correoNormalizado.length()
-                > MAX_CORREO) {
+        if (correoNormalizado.length() > MAX_CORREO) {
 
             throw new IllegalArgumentException(
-                    "El correo electrónico no puede "
-                            + "superar los 120 caracteres."
+                    "El correo electrónico no puede superar "
+                            + MAX_CORREO
+                            + " caracteres."
             );
         }
 
@@ -778,13 +750,14 @@ public class ProfesorDirectorService {
 
 
     // =====================================================
-    // VALIDAR Y NORMALIZAR NUMERO DE EMPLEADO
+    // NORMALIZAR Y VALIDAR NUMERO DE EMPLEADO
     // =====================================================
 
     private String normalizarNumeroEmpleado(
             String numeroEmpleado) {
 
-        // El número de empleado es opcional.
+        // El número de empleado es opcional
+        // según la estructura oficial de MySQL.
 
         if (numeroEmpleado == null
                 || numeroEmpleado.isBlank()) {
@@ -799,8 +772,9 @@ public class ProfesorDirectorService {
                 > MAX_NUMERO_EMPLEADO) {
 
             throw new IllegalArgumentException(
-                    "El número de empleado no puede "
-                            + "superar los 30 caracteres."
+                    "El número de empleado no puede superar "
+                            + MAX_NUMERO_EMPLEADO
+                            + " caracteres."
             );
         }
 
@@ -809,7 +783,7 @@ public class ProfesorDirectorService {
 
 
     // =====================================================
-    // VALIDAR IDENTIFICADOR
+    // VALIDAR IDENTIFICADORES
     // =====================================================
 
     private void validarId(
@@ -819,7 +793,8 @@ public class ProfesorDirectorService {
         if (id <= 0) {
 
             throw new IllegalArgumentException(
-                    "El ID de " + entidad
+                    "El ID de "
+                            + entidad
                             + " debe ser mayor que cero."
             );
         }

@@ -17,7 +17,7 @@ import java.util.Optional;
 public class ProfesorDirectorDAO {
 
     // =====================================================
-    // CONSULTAS SQL BASE
+    // CONSULTA SQL BASE
     // =====================================================
 
     private static final String SELECT_BASE = """
@@ -35,9 +35,15 @@ public class ProfesorDirectorDAO {
             WHERE u.rol = 'PROFESOR'
             """;
 
+
+    // =====================================================
+    // ORDENAMIENTO
+    // =====================================================
+
     private static final String ORDENAR = """
-            ORDER BY u.nombre,
-                     p.id_profesor
+            ORDER BY
+                u.nombre,
+                p.id_profesor
             """;
 
 
@@ -65,6 +71,11 @@ public class ProfesorDirectorDAO {
                     AND p.numero_empleado = ?
                     """;
 
+
+    // =====================================================
+    // CONSULTAS DE LISTADO
+    // =====================================================
+
     private static final String LISTAR_TODOS =
             SELECT_BASE + ORDENAR;
 
@@ -75,7 +86,7 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // CONSULTAS DE EXISTENCIA
+    // COMPROBAR EXISTENCIA DE CORREO
     // =====================================================
 
     private static final String EXISTE_CORREO = """
@@ -84,6 +95,11 @@ public class ProfesorDirectorDAO {
             WHERE correo = ?
             LIMIT 1
             """;
+
+
+    // =====================================================
+    // COMPROBAR EXISTENCIA DE NUMERO DE EMPLEADO
+    // =====================================================
 
     private static final String EXISTE_NUMERO_EMPLEADO = """
             SELECT 1
@@ -94,40 +110,17 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // CONSULTAS DE DUPLICADOS PARA MODIFICACION
+    // BUSCAR Y BLOQUEAR PROFESOR
     // =====================================================
 
-    private static final String EXISTE_CORREO_DUPLICADO = """
-            SELECT 1
-            FROM usuarios
-            WHERE correo = ?
-              AND id_usuario <> ?
-            LIMIT 1
-            """;
-
-    private static final String
-            EXISTE_NUMERO_EMPLEADO_DUPLICADO = """
-            SELECT 1
-            FROM profesores
-            WHERE numero_empleado = ?
-              AND id_profesor <> ?
-            LIMIT 1
-            """;
-
-
-    // =====================================================
-    // CONSULTA PARA BLOQUEO TRANSACCIONAL
-    // =====================================================
-
-    private static final String
-            BUSCAR_POR_ID_PARA_ACTUALIZAR =
+    private static final String BUSCAR_POR_ID_PARA_ACTUALIZAR =
             BUSCAR_POR_ID + """
                     FOR UPDATE
                     """;
 
 
     // =====================================================
-    // CONSULTAS DE MODIFICACION
+    // MODIFICAR DATOS DEL USUARIO
     // =====================================================
 
     private static final String MODIFICAR_USUARIO = """
@@ -138,6 +131,11 @@ public class ProfesorDirectorDAO {
               AND rol = 'PROFESOR'
             """;
 
+
+    // =====================================================
+    // MODIFICAR DATOS DEL PROFESOR
+    // =====================================================
+
     private static final String MODIFICAR_PROFESOR = """
             UPDATE profesores
             SET numero_empleado = ?
@@ -146,7 +144,7 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // CONSULTA PARA CAMBIAR ESTADO
+    // CAMBIAR ESTADO DEL PROFESOR
     // =====================================================
 
     private static final String CAMBIAR_ESTADO = """
@@ -159,7 +157,35 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // CONSULTA DE ASIGNACIONES DOCENTES ACTIVAS
+    // COMPROBAR CORREO DUPLICADO
+    // =====================================================
+
+    private static final String EXISTE_CORREO_DUPLICADO = """
+            SELECT 1
+            FROM usuarios
+            WHERE correo = ?
+              AND id_usuario <> ?
+            LIMIT 1
+            """;
+
+
+    // =====================================================
+    // COMPROBAR NUMERO DE EMPLEADO DUPLICADO
+    // =====================================================
+
+    private static final String
+            EXISTE_NUMERO_EMPLEADO_DUPLICADO = """
+            SELECT 1
+            FROM profesores
+            WHERE numero_empleado = ?
+              AND id_profesor <> ?
+            LIMIT 1
+            """;
+
+
+    // =====================================================
+    // CONSULTA ANTERIOR: ASIGNACIONES DOCENTES ACTIVAS
+    // Se conserva por compatibilidad.
     // =====================================================
 
     private static final String
@@ -169,11 +195,42 @@ public class ProfesorDirectorDAO {
             WHERE id_profesor = ?
               AND estado = 2
               AND (
-                    fecha_fin IS NULL
-                    OR fecha_fin >= CURDATE()
-                  )
+                  fecha_fin IS NULL
+                  OR fecha_fin >= CURDATE()
+              )
             LIMIT 1
             """;
+
+
+    // =====================================================
+    // NUEVA CONSULTA: ASIGNACIONES DOCENTES PENDIENTES
+    // Opcion A: bloqueo estricto.
+    //
+    // 1 = PROGRAMADA
+    // 2 = ACTIVA
+    //
+    // No se excluyen asignaciones vencidas.
+    // =====================================================
+
+    private static final String
+            TIENE_ASIGNACIONES_DOCENTES_PENDIENTES = """
+            SELECT id_asignacion
+            FROM asignaciones_docentes
+            WHERE id_profesor = ?
+              AND estado IN (1, 2)
+            LIMIT 1
+            """;
+
+
+    // =====================================================
+    // CONSULTA TRANSACCIONAL DE ASIGNACIONES PENDIENTES
+    // =====================================================
+
+    private static final String
+            TIENE_ASIGNACIONES_PENDIENTES_PARA_ACTUALIZAR =
+            TIENE_ASIGNACIONES_DOCENTES_PENDIENTES + """
+                    FOR UPDATE
+                    """;
 
 
     // =====================================================
@@ -270,7 +327,7 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // BUSCAR POR NUMERO DE EMPLEADO
+    // BUSCAR PROFESOR POR NUMERO DE EMPLEADO
     // =====================================================
 
     public Optional<ProfesorDirector>
@@ -315,28 +372,15 @@ public class ProfesorDirectorDAO {
     public List<ProfesorDirector> listarTodos()
             throws SQLException {
 
-        List<ProfesorDirector> profesores =
-                new ArrayList<>();
-
         try (Connection conexion =
                      ConexionDB.obtenerConexion();
 
              PreparedStatement sentencia =
                      conexion.prepareStatement(
-                             LISTAR_TODOS);
+                             LISTAR_TODOS)) {
 
-             ResultSet resultado =
-                     sentencia.executeQuery()) {
-
-            while (resultado.next()) {
-
-                profesores.add(
-                        mapearProfesor(resultado)
-                );
-            }
+            return ejecutarListado(sentencia);
         }
-
-        return profesores;
     }
 
 
@@ -348,9 +392,6 @@ public class ProfesorDirectorDAO {
             boolean estado)
             throws SQLException {
 
-        List<ProfesorDirector> profesores =
-                new ArrayList<>();
-
         try (Connection conexion =
                      ConexionDB.obtenerConexion();
 
@@ -358,21 +399,13 @@ public class ProfesorDirectorDAO {
                      conexion.prepareStatement(
                              LISTAR_POR_ESTADO)) {
 
-            sentencia.setBoolean(1, estado);
+            sentencia.setBoolean(
+                    1,
+                    estado
+            );
 
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                while (resultado.next()) {
-
-                    profesores.add(
-                            mapearProfesor(resultado)
-                    );
-                }
-            }
+            return ejecutarListado(sentencia);
         }
-
-        return profesores;
     }
 
 
@@ -445,76 +478,7 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // COMPROBAR CORREO DUPLICADO EXCLUYENDO AL USUARIO
-    // =====================================================
-
-    public boolean existeCorreoDuplicado(
-            Connection conexion,
-            String correo,
-            int idUsuario)
-            throws SQLException {
-
-        try (PreparedStatement sentencia =
-                     conexion.prepareStatement(
-                             EXISTE_CORREO_DUPLICADO)) {
-
-            sentencia.setString(
-                    1, correo
-            );
-
-            sentencia.setInt(
-                    2, idUsuario
-            );
-
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                return resultado.next();
-            }
-        }
-    }
-
-
-    // =====================================================
-    // COMPROBAR NUMERO DE EMPLEADO DUPLICADO
-    // EXCLUYENDO AL PROFESOR ACTUAL
-    // =====================================================
-
-    public boolean existeNumeroEmpleadoDuplicado(
-            Connection conexion,
-            String numeroEmpleado,
-            int idProfesor)
-            throws SQLException {
-
-        if (numeroEmpleado == null
-                || numeroEmpleado.isBlank()) {
-
-            return false;
-        }
-
-        try (PreparedStatement sentencia =
-                     conexion.prepareStatement(
-                             EXISTE_NUMERO_EMPLEADO_DUPLICADO)) {
-
-            sentencia.setString(
-                    1, numeroEmpleado
-            );
-
-            sentencia.setInt(
-                    2, idProfesor
-            );
-
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                return resultado.next();
-            }
-        }
-    }
-
-
-    // =====================================================
-    // BUSCAR Y BLOQUEAR PROFESOR PARA ACTUALIZACION
+    // BUSCAR Y BLOQUEAR PROFESOR
     // =====================================================
 
     public Optional<ProfesorDirector>
@@ -534,7 +498,7 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // MODIFICAR DATOS DE LA CUENTA DE USUARIO
+    // MODIFICAR DATOS DEL USUARIO
     // =====================================================
 
     public boolean modificarUsuario(
@@ -551,15 +515,18 @@ public class ProfesorDirectorDAO {
                              MODIFICAR_USUARIO)) {
 
             sentencia.setString(
-                    1, nombre
+                    1,
+                    nombre
             );
 
             sentencia.setString(
-                    2, correo
+                    2,
+                    correo
             );
 
             sentencia.setInt(
-                    3, idUsuario
+                    3,
+                    idUsuario
             );
 
             return sentencia.executeUpdate() == 1;
@@ -568,7 +535,7 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // MODIFICAR DATOS LABORALES DEL PROFESOR
+    // MODIFICAR DATOS DEL PROFESOR
     // =====================================================
 
     public boolean modificarProfesor(
@@ -600,7 +567,8 @@ public class ProfesorDirectorDAO {
             }
 
             sentencia.setInt(
-                    2, idProfesor
+                    2,
+                    idProfesor
             );
 
             return sentencia.executeUpdate() == 1;
@@ -609,7 +577,7 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // CAMBIAR ESTADO DE LA CUENTA DEL PROFESOR
+    // CAMBIAR ESTADO DEL PROFESOR
     // =====================================================
 
     public boolean cambiarEstado(
@@ -625,15 +593,18 @@ public class ProfesorDirectorDAO {
                              CAMBIAR_ESTADO)) {
 
             sentencia.setBoolean(
-                    1, nuevoEstado
+                    1,
+                    nuevoEstado
             );
 
             sentencia.setInt(
-                    2, idUsuario
+                    2,
+                    idUsuario
             );
 
             sentencia.setBoolean(
-                    3, nuevoEstado
+                    3,
+                    nuevoEstado
             );
 
             return sentencia.executeUpdate() == 1;
@@ -642,7 +613,80 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
+    // COMPROBAR CORREO DUPLICADO
+    // =====================================================
+
+    public boolean existeCorreoDuplicado(
+            Connection conexion,
+            String correo,
+            int idUsuario)
+            throws SQLException {
+
+        try (PreparedStatement sentencia =
+                     conexion.prepareStatement(
+                             EXISTE_CORREO_DUPLICADO)) {
+
+            sentencia.setString(
+                    1,
+                    correo
+            );
+
+            sentencia.setInt(
+                    2,
+                    idUsuario
+            );
+
+            try (ResultSet resultado =
+                         sentencia.executeQuery()) {
+
+                return resultado.next();
+            }
+        }
+    }
+
+
+    // =====================================================
+    // COMPROBAR NUMERO DE EMPLEADO DUPLICADO
+    // =====================================================
+
+    public boolean existeNumeroEmpleadoDuplicado(
+            Connection conexion,
+            String numeroEmpleado,
+            int idProfesor)
+            throws SQLException {
+
+        if (numeroEmpleado == null
+                || numeroEmpleado.isBlank()) {
+
+            return false;
+        }
+
+        try (PreparedStatement sentencia =
+                     conexion.prepareStatement(
+                             EXISTE_NUMERO_EMPLEADO_DUPLICADO)) {
+
+            sentencia.setString(
+                    1,
+                    numeroEmpleado
+            );
+
+            sentencia.setInt(
+                    2,
+                    idProfesor
+            );
+
+            try (ResultSet resultado =
+                         sentencia.executeQuery()) {
+
+                return resultado.next();
+            }
+        }
+    }
+
+
+    // =====================================================
     // COMPROBAR ASIGNACIONES DOCENTES ACTIVAS
+    // Se conserva el comportamiento anterior.
     // =====================================================
 
     public boolean tieneAsignacionesDocentesActivas(
@@ -664,46 +708,57 @@ public class ProfesorDirectorDAO {
             int idProfesor)
             throws SQLException {
 
-        try (PreparedStatement sentencia =
-                     conexion.prepareStatement(
-                             TIENE_ASIGNACIONES_DOCENTES_ACTIVAS)) {
+        return existeRegistroPorIdentificador(
+                conexion,
+                TIENE_ASIGNACIONES_DOCENTES_ACTIVAS,
+                idProfesor
+        );
+    }
 
-            sentencia.setInt(
-                    1, idProfesor
+
+    // =====================================================
+    // NUEVO: CONSULTAR ASIGNACIONES DOCENTES PENDIENTES
+    // =====================================================
+
+    public boolean tieneAsignacionesDocentesPendientes(
+            int idProfesor)
+            throws SQLException {
+
+        validarIdProfesor(idProfesor);
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            return existeRegistroPorIdentificador(
+                    conexion,
+                    TIENE_ASIGNACIONES_DOCENTES_PENDIENTES,
+                    idProfesor
             );
-
-            try (ResultSet resultado =
-                         sentencia.executeQuery()) {
-
-                return resultado.next();
-            }
         }
     }
 
 
     // =====================================================
-    // METODO AUXILIAR: VALIDAR TRANSACCION
+    // NUEVO: COMPROBAR ASIGNACIONES PENDIENTES
+    // DENTRO DE UNA TRANSACCION
+    //
+    // El Service debe bloquear primero al profesor.
     // =====================================================
 
-    private void validarTransaccion(
-            Connection conexion)
+    public boolean tieneAsignacionesDocentesPendientes(
+            Connection conexion,
+            int idProfesor)
             throws SQLException {
 
-        if (conexion == null
-                || conexion.isClosed()) {
+        validarIdProfesor(idProfesor);
 
-            throw new SQLException(
-                    "La conexión no está disponible."
-            );
-        }
+        validarTransaccion(conexion);
 
-        if (conexion.getAutoCommit()) {
-
-            throw new SQLException(
-                    "La operación requiere una "
-                            + "transacción activa."
-            );
-        }
+        return existeRegistroPorIdentificador(
+                conexion,
+                TIENE_ASIGNACIONES_PENDIENTES_PARA_ACTUALIZAR,
+                idProfesor
+        );
     }
 
 
@@ -722,7 +777,8 @@ public class ProfesorDirectorDAO {
                      conexion.prepareStatement(consulta)) {
 
             sentencia.setInt(
-                    1, identificador
+                    1,
+                    identificador
             );
 
             try (ResultSet resultado =
@@ -748,14 +804,15 @@ public class ProfesorDirectorDAO {
     private Optional<ProfesorDirector> buscarPorTexto(
             Connection conexion,
             String consulta,
-            String valor)
+            String texto)
             throws SQLException {
 
         try (PreparedStatement sentencia =
                      conexion.prepareStatement(consulta)) {
 
             sentencia.setString(
-                    1, valor
+                    1,
+                    texto
             );
 
             try (ResultSet resultado =
@@ -775,20 +832,21 @@ public class ProfesorDirectorDAO {
 
 
     // =====================================================
-    // METODO AUXILIAR: COMPROBAR EXISTENCIA
+    // METODO AUXILIAR: COMPROBAR EXISTENCIA POR TEXTO
     // =====================================================
 
     private boolean existeRegistro(
             Connection conexion,
             String consulta,
-            String valor)
+            String texto)
             throws SQLException {
 
         try (PreparedStatement sentencia =
                      conexion.prepareStatement(consulta)) {
 
             sentencia.setString(
-                    1, valor
+                    1,
+                    texto
             );
 
             try (ResultSet resultado =
@@ -796,6 +854,102 @@ public class ProfesorDirectorDAO {
 
                 return resultado.next();
             }
+        }
+    }
+
+
+    // =====================================================
+    // METODO AUXILIAR: COMPROBAR EXISTENCIA POR ID
+    // =====================================================
+
+    private boolean existeRegistroPorIdentificador(
+            Connection conexion,
+            String consulta,
+            int identificador)
+            throws SQLException {
+
+        try (PreparedStatement sentencia =
+                     conexion.prepareStatement(consulta)) {
+
+            sentencia.setInt(
+                    1,
+                    identificador
+            );
+
+            try (ResultSet resultado =
+                         sentencia.executeQuery()) {
+
+                return resultado.next();
+            }
+        }
+    }
+
+
+    // =====================================================
+    // METODO AUXILIAR: EJECUTAR LISTADO
+    // =====================================================
+
+    private List<ProfesorDirector> ejecutarListado(
+            PreparedStatement sentencia)
+            throws SQLException {
+
+        List<ProfesorDirector> profesores =
+                new ArrayList<>();
+
+        try (ResultSet resultado =
+                     sentencia.executeQuery()) {
+
+            while (resultado.next()) {
+
+                profesores.add(
+                        mapearProfesor(resultado)
+                );
+            }
+        }
+
+        return profesores;
+    }
+
+
+    // =====================================================
+    // VALIDAR IDENTIFICADOR DEL PROFESOR
+    // =====================================================
+
+    private void validarIdProfesor(
+            int idProfesor) {
+
+        if (idProfesor <= 0) {
+
+            throw new IllegalArgumentException(
+                    "El ID del profesor debe "
+                            + "ser mayor que cero."
+            );
+        }
+    }
+
+
+    // =====================================================
+    // VALIDAR TRANSACCION
+    // =====================================================
+
+    private void validarTransaccion(
+            Connection conexion)
+            throws SQLException {
+
+        if (conexion == null
+                || conexion.isClosed()) {
+
+            throw new SQLException(
+                    "La conexión no está disponible."
+            );
+        }
+
+        if (conexion.getAutoCommit()) {
+
+            throw new SQLException(
+                    "La operación requiere "
+                            + "una transacción activa."
+            );
         }
     }
 
@@ -836,7 +990,9 @@ public class ProfesorDirectorDAO {
         );
 
         Timestamp fechaCreacion =
-                resultado.getTimestamp("fecha_creacion");
+                resultado.getTimestamp(
+                        "fecha_creacion"
+                );
 
         profesor.setFechaCreacion(
                 fechaCreacion != null

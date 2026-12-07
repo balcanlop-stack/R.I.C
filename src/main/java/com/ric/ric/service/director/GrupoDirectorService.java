@@ -1,16 +1,21 @@
 package com.ric.ric.service.director;
 
 import com.ric.ric.dao.director.GrupoDirectorDAO;
-import com.ric.ric.model.director.GrupoDirector;
 import com.ric.ric.database.ConexionDB;
+import com.ric.ric.model.director.GrupoDirector;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public class GrupoDirectorService {
+
+    // =====================================================
+    // ATRIBUTOS Y CONSTANTES
+    // =====================================================
 
     private final GrupoDirectorDAO grupoDAO;
 
@@ -23,7 +28,7 @@ public class GrupoDirectorService {
 
     public GrupoDirectorService() {
 
-        this.grupoDAO = new GrupoDirectorDAO();
+        this(new GrupoDirectorDAO());
     }
 
     public GrupoDirectorService(
@@ -32,7 +37,7 @@ public class GrupoDirectorService {
         if (grupoDAO == null) {
 
             throw new IllegalArgumentException(
-                    "El DAO de grupos no puede ser nulo."
+                    "El DAO de grupos es obligatorio."
             );
         }
 
@@ -50,9 +55,8 @@ public class GrupoDirectorService {
 
         validarGrupo(grupo);
 
-        grupo.setNombre(
-                grupo.getNombre().trim()
-        );
+        String nombreNormalizado =
+                validarNombre(grupo.getNombre());
 
         if (!grupoDAO.existeGrado(
                 grupo.getIdGrado())) {
@@ -70,307 +74,23 @@ public class GrupoDirectorService {
             );
         }
 
-        Optional<GrupoDirector> existente =
-                grupoDAO.buscarPorNombreGradoCiclo(
-                        grupo.getNombre(),
-                        grupo.getIdGrado(),
-                        grupo.getIdCiclo()
-                );
-
-        if (existente.isPresent()) {
+        if (grupoDAO.buscarPorNombreGradoCiclo(
+                nombreNormalizado,
+                grupo.getIdGrado(),
+                grupo.getIdCiclo()).isPresent()) {
 
             throw new IllegalArgumentException(
-                    "Ya existe un grupo con ese nombre, "
-                            + "grado y ciclo escolar."
+                    "Ya existe un grupo con ese nombre "
+                            + "en el grado y ciclo escolar "
+                            + "seleccionados."
             );
         }
 
-        grupo.setEstado(
-                GrupoDirector.ACTIVO
-        );
+        grupo.setNombre(nombreNormalizado);
+
+        grupo.setEstado(GrupoDirector.ACTIVO);
 
         return grupoDAO.guardar(grupo);
-    }
-
-
-    // =====================================================
-    // MODIFICAR NOMBRE DEL GRUPO
-    // =====================================================
-
-    public GrupoDirector modificarGrupo(
-            int idGrupo,
-            String nuevoNombre)
-            throws SQLException {
-
-        validarId(idGrupo, "grupo");
-        validarNombre(nuevoNombre);
-
-        String nombreNormalizado =
-                nuevoNombre.trim();
-
-        try (Connection conexion =
-                     ConexionDB.obtenerConexion()) {
-
-            conexion.setAutoCommit(false);
-
-            try {
-
-                GrupoDirector grupo =
-                        obtenerGrupoBloqueado(
-                                conexion,
-                                idGrupo
-                        );
-
-                // Si el nombre no cambia, no es
-                // necesario ejecutar una actualización.
-
-                if (grupo.getNombre().equals(
-                        nombreNormalizado)) {
-
-                    conexion.commit();
-
-                    return grupo;
-                }
-
-                // Comprobar nombres duplicados.
-
-                boolean duplicado =
-                        grupoDAO.existeNombreDuplicado(
-                                conexion,
-                                nombreNormalizado,
-                                grupo.getIdGrado(),
-                                grupo.getIdCiclo(),
-                                idGrupo
-                        );
-
-                if (duplicado) {
-
-                    throw new IllegalArgumentException(
-                            "Ya existe otro grupo con ese "
-                                    + "nombre, grado y ciclo escolar."
-                    );
-                }
-
-                // Actualizar el nombre del grupo.
-
-                boolean modificado =
-                        grupoDAO.modificarGrupo(
-                                conexion,
-                                idGrupo,
-                                nombreNormalizado
-                        );
-
-                if (!modificado) {
-
-                    throw new SQLException(
-                            "No se pudo modificar "
-                                    + "el nombre del grupo."
-                    );
-                }
-
-                GrupoDirector actualizado =
-                        obtenerGrupoActualizado(
-                                conexion,
-                                idGrupo
-                        );
-
-                conexion.commit();
-
-                return actualizado;
-
-            } catch (SQLException | RuntimeException e) {
-
-                revertirTransaccion(conexion, e);
-
-                throw e;
-            }
-        }
-    }
-
-
-    // =====================================================
-    // ACTIVAR GRUPO
-    // =====================================================
-
-    public GrupoDirector activarGrupo(
-            int idGrupo)
-            throws SQLException {
-
-        validarId(idGrupo, "grupo");
-
-        try (Connection conexion =
-                     ConexionDB.obtenerConexion()) {
-
-            conexion.setAutoCommit(false);
-
-            try {
-
-                GrupoDirector grupo =
-                        obtenerGrupoBloqueado(
-                                conexion,
-                                idGrupo
-                        );
-
-                // Si ya está activo, devolver
-                // el grupo sin modificarlo.
-
-                if (grupo.estaActivo()) {
-
-                    conexion.commit();
-
-                    return grupo;
-                }
-
-                // Validar la estructura académica.
-
-                if (!grupoDAO.existeGrado(
-                        conexion,
-                        grupo.getIdGrado())) {
-
-                    throw new IllegalArgumentException(
-                            "El grado asociado al grupo "
-                                    + "no existe."
-                    );
-                }
-
-                if (!grupoDAO.existeCiclo(
-                        conexion,
-                        grupo.getIdCiclo())) {
-
-                    throw new IllegalArgumentException(
-                            "El ciclo escolar asociado "
-                                    + "al grupo no existe."
-                    );
-                }
-
-                // Activar el grupo.
-
-                boolean activado =
-                        grupoDAO.cambiarEstado(
-                                conexion,
-                                idGrupo,
-                                GrupoDirector.ACTIVO
-                        );
-
-                if (!activado) {
-
-                    throw new SQLException(
-                            "No se pudo activar el grupo."
-                    );
-                }
-
-                GrupoDirector actualizado =
-                        obtenerGrupoActualizado(
-                                conexion,
-                                idGrupo
-                        );
-
-                conexion.commit();
-
-                return actualizado;
-
-            } catch (SQLException | RuntimeException e) {
-
-                revertirTransaccion(conexion, e);
-
-                throw e;
-            }
-        }
-    }
-
-
-    // =====================================================
-    // DESACTIVAR GRUPO
-    // =====================================================
-
-    public GrupoDirector desactivarGrupo(
-            int idGrupo)
-            throws SQLException {
-
-        validarId(idGrupo, "grupo");
-
-        try (Connection conexion =
-                     ConexionDB.obtenerConexion()) {
-
-            conexion.setAutoCommit(false);
-
-            try {
-
-                GrupoDirector grupo =
-                        obtenerGrupoBloqueado(
-                                conexion,
-                                idGrupo
-                        );
-
-                // Si ya está inactivo, devolver
-                // el grupo sin modificarlo.
-
-                if (grupo.estaInactivo()) {
-
-                    conexion.commit();
-
-                    return grupo;
-                }
-
-                // Comprobar inscripciones activas.
-
-                if (grupoDAO.tieneInscripcionesActivas(
-                        conexion,
-                        idGrupo)) {
-
-                    throw new IllegalArgumentException(
-                            "No se puede desactivar el grupo "
-                                    + "porque tiene alumnos "
-                                    + "inscritos activamente."
-                    );
-                }
-
-                // Comprobar asignaciones docentes.
-
-                if (grupoDAO.tieneAsignacionesDocentesActivas(
-                        conexion,
-                        idGrupo)) {
-
-                    throw new IllegalArgumentException(
-                            "No se puede desactivar el grupo "
-                                    + "porque tiene asignaciones "
-                                    + "docentes activas."
-                    );
-                }
-
-                // Desactivar el grupo.
-
-                boolean desactivado =
-                        grupoDAO.cambiarEstado(
-                                conexion,
-                                idGrupo,
-                                GrupoDirector.INACTIVO
-                        );
-
-                if (!desactivado) {
-
-                    throw new SQLException(
-                            "No se pudo desactivar el grupo."
-                    );
-                }
-
-                GrupoDirector actualizado =
-                        obtenerGrupoActualizado(
-                                conexion,
-                                idGrupo
-                        );
-
-                conexion.commit();
-
-                return actualizado;
-
-            } catch (SQLException | RuntimeException e) {
-
-                revertirTransaccion(conexion, e);
-
-                throw e;
-            }
-        }
     }
 
 
@@ -382,16 +102,17 @@ public class GrupoDirectorService {
             int idGrupo)
             throws SQLException {
 
-        validarId(idGrupo, "grupo");
-
-        return grupoDAO.buscarPorId(
-                idGrupo
+        validarId(
+                idGrupo,
+                "grupo"
         );
+
+        return grupoDAO.buscarPorId(idGrupo);
     }
 
 
     // =====================================================
-    // BUSCAR POR NOMBRE, GRADO Y CICLO
+    // BUSCAR GRUPO POR NOMBRE, GRADO Y CICLO
     // =====================================================
 
     public Optional<GrupoDirector>
@@ -401,12 +122,21 @@ public class GrupoDirectorService {
             int idCiclo)
             throws SQLException {
 
-        validarNombre(nombre);
-        validarId(idGrado, "grado");
-        validarId(idCiclo, "ciclo escolar");
+        String nombreNormalizado =
+                validarNombre(nombre);
+
+        validarId(
+                idGrado,
+                "grado"
+        );
+
+        validarId(
+                idCiclo,
+                "ciclo escolar"
+        );
 
         return grupoDAO.buscarPorNombreGradoCiclo(
-                nombre.trim(),
+                nombreNormalizado,
                 idGrado,
                 idCiclo
         );
@@ -425,7 +155,7 @@ public class GrupoDirectorService {
 
 
     // =====================================================
-    // LISTAR GRUPOS POR CICLO
+    // LISTAR GRUPOS POR CICLO ESCOLAR
     // =====================================================
 
     public List<GrupoDirector> listarGruposPorCiclo(
@@ -437,9 +167,7 @@ public class GrupoDirectorService {
                 "ciclo escolar"
         );
 
-        return grupoDAO.listarPorCiclo(
-                idCiclo
-        );
+        return grupoDAO.listarPorCiclo(idCiclo);
     }
 
 
@@ -451,11 +179,12 @@ public class GrupoDirectorService {
             int idGrado)
             throws SQLException {
 
-        validarId(idGrado, "grado");
-
-        return grupoDAO.listarPorGrado(
-                idGrado
+        validarId(
+                idGrado,
+                "grado"
         );
+
+        return grupoDAO.listarPorGrado(idGrado);
     }
 
 
@@ -467,9 +196,7 @@ public class GrupoDirectorService {
             boolean estado)
             throws SQLException {
 
-        return grupoDAO.listarPorEstado(
-                estado
-        );
+        return grupoDAO.listarPorEstado(estado);
     }
 
 
@@ -500,6 +227,324 @@ public class GrupoDirectorService {
 
 
     // =====================================================
+    // MODIFICAR NOMBRE DEL GRUPO
+    //
+    // No se modifica el grado ni el ciclo escolar
+    // para conservar las relaciones academicas.
+    // =====================================================
+
+    public GrupoDirector modificarGrupo(
+            int idGrupo,
+            String nombre)
+            throws SQLException {
+
+        validarId(
+                idGrupo,
+                "grupo"
+        );
+
+        String nombreNormalizado =
+                validarNombre(nombre);
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            conexion.setAutoCommit(false);
+
+            try {
+
+                GrupoDirector grupo =
+                        obtenerGrupoBloqueado(
+                                conexion,
+                                idGrupo
+                        );
+
+                // Evitar actualizaciones innecesarias.
+
+                if (Objects.equals(
+                        grupo.getNombre(),
+                        nombreNormalizado)) {
+
+                    conexion.commit();
+
+                    return grupo;
+                }
+
+                // Comprobar que el nuevo nombre no exista
+                // en el mismo grado y ciclo escolar.
+
+                if (grupoDAO.existeNombreDuplicado(
+                        conexion,
+                        nombreNormalizado,
+                        grupo.getIdGrado(),
+                        grupo.getIdCiclo(),
+                        idGrupo)) {
+
+                    throw new IllegalArgumentException(
+                            "Ya existe otro grupo con ese "
+                                    + "nombre en el mismo "
+                                    + "grado y ciclo escolar."
+                    );
+                }
+
+                boolean actualizado =
+                        grupoDAO.modificarGrupo(
+                                conexion,
+                                idGrupo,
+                                nombreNormalizado
+                        );
+
+                if (!actualizado) {
+
+                    throw new SQLException(
+                            "No se pudo modificar el grupo."
+                    );
+                }
+
+                GrupoDirector resultado =
+                        obtenerGrupoActualizado(
+                                conexion,
+                                idGrupo
+                        );
+
+                conexion.commit();
+
+                return resultado;
+
+            } catch (SQLException | RuntimeException e) {
+
+                revertirTransaccion(
+                        conexion,
+                        e
+                );
+
+                throw e;
+            }
+        }
+    }
+
+
+    // =====================================================
+    // ACTIVAR GRUPO
+    // =====================================================
+
+    public GrupoDirector activarGrupo(
+            int idGrupo)
+            throws SQLException {
+
+        validarId(
+                idGrupo,
+                "grupo"
+        );
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            conexion.setAutoCommit(false);
+
+            try {
+
+                GrupoDirector grupo =
+                        obtenerGrupoBloqueado(
+                                conexion,
+                                idGrupo
+                        );
+
+                // Si ya esta activo, no realizar cambios.
+
+                if (grupo.estaActivo()) {
+
+                    conexion.commit();
+
+                    return grupo;
+                }
+
+                // Validar las relaciones academicas.
+
+                if (!grupoDAO.existeGrado(
+                        conexion,
+                        grupo.getIdGrado())) {
+
+                    throw new IllegalArgumentException(
+                            "El grado asociado al grupo "
+                                    + "no existe."
+                    );
+                }
+
+                if (!grupoDAO.existeCiclo(
+                        conexion,
+                        grupo.getIdCiclo())) {
+
+                    throw new IllegalArgumentException(
+                            "El ciclo escolar asociado "
+                                    + "al grupo no existe."
+                    );
+                }
+
+                boolean actualizado =
+                        grupoDAO.cambiarEstado(
+                                conexion,
+                                idGrupo,
+                                GrupoDirector.ACTIVO
+                        );
+
+                if (!actualizado) {
+
+                    throw new SQLException(
+                            "No se pudo activar el grupo."
+                    );
+                }
+
+                GrupoDirector resultado =
+                        obtenerGrupoActualizado(
+                                conexion,
+                                idGrupo
+                        );
+
+                conexion.commit();
+
+                return resultado;
+
+            } catch (SQLException | RuntimeException e) {
+
+                revertirTransaccion(
+                        conexion,
+                        e
+                );
+
+                throw e;
+            }
+        }
+    }
+
+
+    // =====================================================
+    // DESACTIVAR GRUPO
+    //
+    // OPCION A: BLOQUEO ESTRICTO
+    //
+    // No se permite desactivar grupos con:
+    //
+    // 1. Inscripciones activas de alumnos.
+    // 2. Asignaciones docentes programadas.
+    // 3. Asignaciones docentes activas.
+    //
+    // Las asignaciones vencidas tambien bloquean
+    // si conservan el estado PROGRAMADA o ACTIVA.
+    // =====================================================
+
+    public GrupoDirector desactivarGrupo(
+            int idGrupo)
+            throws SQLException {
+
+        validarId(
+                idGrupo,
+                "grupo"
+        );
+
+        try (Connection conexion =
+                     ConexionDB.obtenerConexion()) {
+
+            conexion.setAutoCommit(false);
+
+            try {
+
+                // Bloquear primero el registro del grupo.
+
+                GrupoDirector grupo =
+                        obtenerGrupoBloqueado(
+                                conexion,
+                                idGrupo
+                        );
+
+                // Si ya esta inactivo, no realizar cambios.
+
+                if (grupo.estaInactivo()) {
+
+                    conexion.commit();
+
+                    return grupo;
+                }
+
+                // PRIMERA VALIDACION:
+                // Comprobar inscripciones activas.
+
+                if (grupoDAO.tieneInscripcionesActivas(
+                        conexion,
+                        idGrupo)) {
+
+                    throw new IllegalArgumentException(
+                            "No se puede desactivar el grupo "
+                                    + grupo.getNombreCompleto()
+                                    + " porque tiene alumnos "
+                                    + "con inscripciones activas. "
+                                    + "Debe retirar o cambiar "
+                                    + "de grupo a los alumnos "
+                                    + "antes de continuar."
+                    );
+                }
+
+                // SEGUNDA VALIDACION:
+                // Comprobar asignaciones docentes
+                // programadas o activas.
+
+                if (grupoDAO
+                        .tieneAsignacionesDocentesPendientes(
+                                conexion,
+                                idGrupo)) {
+
+                    throw new IllegalArgumentException(
+                            "No se puede desactivar el grupo "
+                                    + grupo.getNombreCompleto()
+                                    + " porque tiene asignaciones "
+                                    + "docentes activas o programadas. "
+                                    + "Debe finalizar o cancelar "
+                                    + "las asignaciones pendientes "
+                                    + "antes de continuar."
+                    );
+                }
+
+                // Cambiar el estado solamente cuando
+                // ambas validaciones sean satisfactorias.
+
+                boolean actualizado =
+                        grupoDAO.cambiarEstado(
+                                conexion,
+                                idGrupo,
+                                GrupoDirector.INACTIVO
+                        );
+
+                if (!actualizado) {
+
+                    throw new SQLException(
+                            "No se pudo desactivar el grupo."
+                    );
+                }
+
+                GrupoDirector resultado =
+                        obtenerGrupoActualizado(
+                                conexion,
+                                idGrupo
+                        );
+
+                conexion.commit();
+
+                return resultado;
+
+            } catch (SQLException | RuntimeException e) {
+
+                revertirTransaccion(
+                        conexion,
+                        e
+                );
+
+                throw e;
+            }
+        }
+    }
+
+
+    // =====================================================
     // COMPROBAR INSCRIPCIONES ACTIVAS
     // =====================================================
 
@@ -507,7 +552,10 @@ public class GrupoDirectorService {
             int idGrupo)
             throws SQLException {
 
-        validarId(idGrupo, "grupo");
+        validarId(
+                idGrupo,
+                "grupo"
+        );
 
         return grupoDAO.tieneInscripcionesActivas(
                 idGrupo
@@ -517,17 +565,46 @@ public class GrupoDirectorService {
 
     // =====================================================
     // COMPROBAR ASIGNACIONES DOCENTES ACTIVAS
+    //
+    // Se conserva el comportamiento anterior
+    // para mantener la compatibilidad.
     // =====================================================
 
     public boolean tieneAsignacionesDocentesActivas(
             int idGrupo)
             throws SQLException {
 
-        validarId(idGrupo, "grupo");
+        validarId(
+                idGrupo,
+                "grupo"
+        );
 
         return grupoDAO.tieneAsignacionesDocentesActivas(
                 idGrupo
         );
+    }
+
+
+    // =====================================================
+    // NUEVO: COMPROBAR ASIGNACIONES DOCENTES PENDIENTES
+    //
+    // Detecta asignaciones PROGRAMADAS o ACTIVAS,
+    // independientemente de sus fechas.
+    // =====================================================
+
+    public boolean tieneAsignacionesDocentesPendientes(
+            int idGrupo)
+            throws SQLException {
+
+        validarId(
+                idGrupo,
+                "grupo"
+        );
+
+        return grupoDAO
+                .tieneAsignacionesDocentesPendientes(
+                        idGrupo
+                );
     }
 
 
@@ -543,10 +620,12 @@ public class GrupoDirectorService {
         return grupoDAO.buscarPorIdParaActualizar(
                 conexion,
                 idGrupo
-        ).orElseThrow(() ->
-                new IllegalArgumentException(
-                        "El grupo seleccionado no existe."
-                ));
+        ).orElseThrow(
+                () -> new IllegalArgumentException(
+                        "No existe un grupo con el ID: "
+                                + idGrupo
+                )
+        );
     }
 
 
@@ -559,14 +638,15 @@ public class GrupoDirectorService {
             int idGrupo)
             throws SQLException {
 
-        return grupoDAO.buscarPorId(
+        return grupoDAO.buscarPorIdParaActualizar(
                 conexion,
                 idGrupo
-        ).orElseThrow(() ->
-                new SQLException(
+        ).orElseThrow(
+                () -> new SQLException(
                         "No se pudo recuperar "
                                 + "el grupo actualizado."
-                ));
+                )
+        );
     }
 
 
@@ -580,8 +660,7 @@ public class GrupoDirectorService {
         if (grupo == null) {
 
             throw new IllegalArgumentException(
-                    "Los datos del grupo "
-                            + "no pueden estar vacíos."
+                    "Los datos del grupo son obligatorios."
             );
         }
 
@@ -602,10 +681,10 @@ public class GrupoDirectorService {
 
 
     // =====================================================
-    // VALIDAR NOMBRE
+    // VALIDAR Y NORMALIZAR NOMBRE
     // =====================================================
 
-    private void validarNombre(
+    private String validarNombre(
             String nombre) {
 
         if (nombre == null
@@ -616,19 +695,24 @@ public class GrupoDirectorService {
             );
         }
 
-        if (nombre.trim().length()
-                > MAX_NOMBRE) {
+        String nombreNormalizado =
+                nombre.strip();
+
+        if (nombreNormalizado.length() > MAX_NOMBRE) {
 
             throw new IllegalArgumentException(
-                    "El nombre del grupo no puede "
-                            + "superar los 20 caracteres."
+                    "El nombre del grupo no puede superar "
+                            + MAX_NOMBRE
+                            + " caracteres."
             );
         }
+
+        return nombreNormalizado;
     }
 
 
     // =====================================================
-    // VALIDAR IDENTIFICADOR
+    // VALIDAR IDENTIFICADORES
     // =====================================================
 
     private void validarId(
@@ -638,7 +722,8 @@ public class GrupoDirectorService {
         if (id <= 0) {
 
             throw new IllegalArgumentException(
-                    "El ID de " + entidad
+                    "El ID de "
+                            + entidad
                             + " debe ser mayor que cero."
             );
         }
@@ -651,7 +736,7 @@ public class GrupoDirectorService {
 
     private void revertirTransaccion(
             Connection conexion,
-            Exception errorOriginal) {
+            Exception excepcionOriginal) {
 
         try {
 
@@ -659,7 +744,7 @@ public class GrupoDirectorService {
 
         } catch (SQLException errorRollback) {
 
-            errorOriginal.addSuppressed(
+            excepcionOriginal.addSuppressed(
                     errorRollback
             );
         }
