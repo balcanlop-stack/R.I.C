@@ -1,4 +1,4 @@
-package com.ric.ric.controller;
+package com.ric.ric.controller.login;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;

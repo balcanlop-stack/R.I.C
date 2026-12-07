@@ -8,7 +8,7 @@
 <VBox alignment="CENTER"
       spacing="20.0"
       xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.ric.ric.controller.LoginController">
+      fx:controller="com.ric.ric.controller.login.LoginController">
 
     <padding>
         <Insets bottom="20.0"
