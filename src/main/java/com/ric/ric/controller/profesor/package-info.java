@@ -1,1 +1,0 @@
-package com.ric.ric.controller.profesor;
