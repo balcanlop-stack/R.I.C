@@ -2,21 +2,23 @@
 package com.ric.ric.model.calificaciones;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public class Actividad {
 
+    private Long idActividad;
     private String nombre;
     private String descripcion;
     private BigDecimal puntajeMaximo;
-    private LocalDate fechaRegistro;
+    private LocalDateTime fechaRegistro;
     private CriterioEvaluacion criterio;
+    private boolean activa;
 
     public Actividad(
             String nombre,
             String descripcion,
             BigDecimal puntajeMaximo,
-            LocalDate fechaRegistro,
+            LocalDateTime fechaRegistro,
             CriterioEvaluacion criterio
     ) {
         setNombre(nombre);
@@ -24,6 +26,21 @@ public class Actividad {
         setPuntajeMaximo(puntajeMaximo);
         setFechaRegistro(fechaRegistro);
         setCriterio(criterio);
+
+        this.activa = true;
+    }
+
+    public Long getIdActividad() {
+        return idActividad;
+    }
+
+    public void setIdActividad(Long idActividad) {
+        if (idActividad != null && idActividad <= 0) {
+            throw new IllegalArgumentException(
+                    "El identificador de la actividad debe ser positivo."
+            );
+        }
+        this.idActividad = idActividad;
     }
 
     public String getNombre() {
@@ -36,7 +53,6 @@ public class Actividad {
                     "El nombre de la actividad es obligatorio."
             );
         }
-
         this.nombre = nombre.trim();
     }
 
@@ -59,21 +75,19 @@ public class Actividad {
                     "El puntaje máximo debe ser mayor que cero."
             );
         }
-
         this.puntajeMaximo = puntajeMaximo;
     }
 
-    public LocalDate getFechaRegistro() {
+    public LocalDateTime getFechaRegistro() {
         return fechaRegistro;
     }
 
-    public void setFechaRegistro(LocalDate fechaRegistro) {
+    public void setFechaRegistro(LocalDateTime fechaRegistro) {
         if (fechaRegistro == null) {
             throw new IllegalArgumentException(
                     "La fecha de registro es obligatoria."
             );
         }
-
         this.fechaRegistro = fechaRegistro;
     }
 
@@ -87,7 +101,14 @@ public class Actividad {
                     "La actividad debe pertenecer a un criterio."
             );
         }
-
         this.criterio = criterio;
+    }
+
+    public boolean isActiva() {
+        return activa;
+    }
+
+    public void setActiva(boolean activa) {
+        this.activa = activa;
     }
 }
