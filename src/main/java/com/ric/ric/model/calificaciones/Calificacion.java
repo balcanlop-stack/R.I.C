@@ -6,26 +6,46 @@ import java.time.LocalDateTime;
 
 public class Calificacion {
 
+    private Long idCalificacion;
     private BigDecimal puntaje;
     private LocalDateTime fechaRegistro;
     private LocalDateTime fechaModificacion;
     private Actividad actividad;
     private InscripcionAlumno inscripcionAlumno;
-    private String profesorResponsable;
+    private Long idUsuarioResponsable;
 
     public Calificacion(
             BigDecimal puntaje,
             Actividad actividad,
             InscripcionAlumno inscripcionAlumno,
-            String profesorResponsable
+            Long idUsuarioResponsable
     ) {
-        setPuntaje(puntaje, actividad);
         setActividad(actividad);
         setInscripcionAlumno(inscripcionAlumno);
-        setProfesorResponsable(profesorResponsable);
+        setIdUsuarioResponsable(idUsuarioResponsable);
 
+        this.idCalificacion = null;
         this.fechaRegistro = LocalDateTime.now();
         this.fechaModificacion = null;
+
+        setPuntaje(puntaje, actividad);
+
+        // Una calificación nueva todavía no tiene modificaciones.
+        this.fechaModificacion = null;
+    }
+
+    public Long getIdCalificacion() {
+        return idCalificacion;
+    }
+
+    public void setIdCalificacion(Long idCalificacion) {
+        if (idCalificacion != null && idCalificacion <= 0) {
+            throw new IllegalArgumentException(
+                    "El identificador de calificación debe ser positivo."
+            );
+        }
+
+        this.idCalificacion = idCalificacion;
     }
 
     public BigDecimal getPuntaje() {
@@ -36,20 +56,23 @@ public class Calificacion {
             BigDecimal puntaje,
             Actividad actividad
     ) {
-        // NULL representa una calificación pendiente.
+        if (actividad == null) {
+            throw new IllegalArgumentException(
+                    "La actividad es obligatoria."
+            );
+        }
+
         if (puntaje != null) {
+
             if (puntaje.compareTo(BigDecimal.ZERO) < 0) {
                 throw new IllegalArgumentException(
-                        "La calificación no puede ser negativa."
+                        "El puntaje no puede ser negativo."
                 );
             }
 
-            if (actividad == null
-                    || puntaje.compareTo(
-                    actividad.getPuntajeMaximo()
-            ) > 0) {
+            if (puntaje.compareTo(actividad.getPuntajeMaximo()) > 0) {
                 throw new IllegalArgumentException(
-                        "La calificación no puede superar el puntaje máximo."
+                        "El puntaje no puede superar el máximo de la actividad."
                 );
             }
         }
@@ -62,8 +85,24 @@ public class Calificacion {
         return fechaRegistro;
     }
 
+    public void setFechaRegistro(LocalDateTime fechaRegistro) {
+        if (fechaRegistro == null) {
+            throw new IllegalArgumentException(
+                    "La fecha de registro es obligatoria."
+            );
+        }
+
+        this.fechaRegistro = fechaRegistro;
+    }
+
     public LocalDateTime getFechaModificacion() {
         return fechaModificacion;
+    }
+
+    public void setFechaModificacion(
+            LocalDateTime fechaModificacion
+    ) {
+        this.fechaModificacion = fechaModificacion;
     }
 
     public Actividad getActividad() {
@@ -73,7 +112,7 @@ public class Calificacion {
     public void setActividad(Actividad actividad) {
         if (actividad == null) {
             throw new IllegalArgumentException(
-                    "La calificación debe pertenecer a una actividad."
+                    "La actividad es obligatoria."
             );
         }
 
@@ -89,25 +128,24 @@ public class Calificacion {
     ) {
         if (inscripcionAlumno == null) {
             throw new IllegalArgumentException(
-                    "La calificación debe pertenecer a una inscripción."
+                    "La inscripción del alumno es obligatoria."
             );
         }
 
         this.inscripcionAlumno = inscripcionAlumno;
     }
 
-    public String getProfesorResponsable() {
-        return profesorResponsable;
+    public Long getIdUsuarioResponsable() {
+        return idUsuarioResponsable;
     }
 
-    public void setProfesorResponsable(String profesorResponsable) {
-        if (profesorResponsable == null
-                || profesorResponsable.isBlank()) {
+    public void setIdUsuarioResponsable(Long idUsuarioResponsable) {
+        if (idUsuarioResponsable == null || idUsuarioResponsable <= 0) {
             throw new IllegalArgumentException(
-                    "El profesor responsable es obligatorio."
+                    "El usuario responsable debe tener un ID válido."
             );
         }
 
-        this.profesorResponsable = profesorResponsable.trim();
+        this.idUsuarioResponsable = idUsuarioResponsable;
     }
 }
