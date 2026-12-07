@@ -1,9 +1,10 @@
-package com.ric.ric.profesor.service;
+package com.ric.ric.service.profesor;
 
-import com.ric.ric.profesor.dao.GrupoDAO;
-import com.ric.ric.profesor.dao.MateriaDAO;
-import com.ric.ric.profesor.model.Materia;
-import com.ric.ric.profesor.model.MateriaAsignada;
+import com.ric.ric.dao.profesor.GrupoDAO;
+import com.ric.ric.dao.profesor.MateriaDAO;
+import com.ric.ric.database.ConexionDB;
+import com.ric.ric.model.profesor.Materia;
+import com.ric.ric.model.profesor.MateriaAsignada;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -24,7 +25,16 @@ public class MateriaService {
     }
 
     /**
-     * Consulta las materias activas del catálogo general.
+     * Consulta las materias activas del catálogo general usando ConexionDB.
+     */
+    public List<Materia> obtenerCatalogoActivo() throws SQLException {
+        try (Connection conn = ConexionDB.obtenerConexion()) {
+            return obtenerCatalogoActivo(conn);
+        }
+    }
+
+    /**
+     * Sobrecarga que consulta las materias activas del catálogo usando una conexión existente.
      */
     public List<Materia> obtenerCatalogoActivo(Connection conn) throws SQLException {
         validarConexion(conn);
@@ -32,8 +42,17 @@ public class MateriaService {
     }
 
     /**
-     * Registra una nueva materia en el catálogo general (materias).
+     * Registra una nueva materia en el catálogo general (materias) usando ConexionDB.
      * No la asigna a grupos: las asignaciones las realiza únicamente el director.
+     */
+    public Materia registrarNuevaMateriaEnCatalogo(String nombre, String descripcion, int idUsuarioProfesor) throws SQLException {
+        try (Connection conn = ConexionDB.obtenerConexion()) {
+            return registrarNuevaMateriaEnCatalogo(conn, nombre, descripcion, idUsuarioProfesor);
+        }
+    }
+
+    /**
+     * Sobrecarga que registra una nueva materia usando una conexión existente.
      */
     public Materia registrarNuevaMateriaEnCatalogo(Connection conn, String nombre, String descripcion, int idUsuarioProfesor) throws SQLException {
         validarConexion(conn);
@@ -65,7 +84,17 @@ public class MateriaService {
     }
 
     /**
-     * Consulta las materias activas que el director asignó al profesor para un grupo específico.
+     * Consulta las materias activas que el director asignó al profesor para un grupo específico
+     * utilizando la conexión oficial compartida (ConexionDB).
+     */
+    public List<MateriaAsignada> obtenerMateriasAsignadasPorGrupo(int idProfesor, int idGrupo) throws SQLException {
+        try (Connection conn = ConexionDB.obtenerConexion()) {
+            return obtenerMateriasAsignadasPorGrupo(conn, idProfesor, idGrupo);
+        }
+    }
+
+    /**
+     * Sobrecarga que consulta las materias asignadas usando una conexión existente.
      */
     public List<MateriaAsignada> obtenerMateriasAsignadasPorGrupo(Connection conn, int idProfesor, int idGrupo) throws SQLException {
         validarConexion(conn);
@@ -81,8 +110,17 @@ public class MateriaService {
     }
 
     /**
-     * Verifica que una materia asignada pertenezca activamente al profesor antes de operar
-     * sus criterios de evaluación, ponderaciones, actividades o asistencias.
+     * Verifica mediante ConexionDB que una materia asignada pertenezca activamente al profesor
+     * antes de operar sus criterios de evaluación, ponderaciones, actividades o asistencias.
+     */
+    public void validarAccesoAMateriaAsignada(int idProfesor, int idMateriaAsignada) throws SQLException {
+        try (Connection conn = ConexionDB.obtenerConexion()) {
+            validarAccesoAMateriaAsignada(conn, idProfesor, idMateriaAsignada);
+        }
+    }
+
+    /**
+     * Sobrecarga que verifica el acceso a la materia asignada usando una conexión existente.
      */
     public void validarAccesoAMateriaAsignada(Connection conn, int idProfesor, int idMateriaAsignada) throws SQLException {
         validarConexion(conn);

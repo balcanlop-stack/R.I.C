@@ -1,7 +1,8 @@
-package com.ric.ric.profesor.dao;
+package com.ric.ric.dao.profesor;
 
-import com.ric.ric.profesor.model.Materia;
-import com.ric.ric.profesor.model.MateriaAsignada;
+import com.ric.ric.model.profesor.Materia;
+import com.ric.ric.model.profesor.MateriaAsignada;
+
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;

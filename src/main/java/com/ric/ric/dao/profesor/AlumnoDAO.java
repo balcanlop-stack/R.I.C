@@ -1,6 +1,7 @@
-package com.ric.ric.profesor.dao;
+package com.ric.ric.dao.profesor;
 
-import com.ric.ric.profesor.model.Alumno;
+import com.ric.ric.model.profesor.Alumno;
+
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;

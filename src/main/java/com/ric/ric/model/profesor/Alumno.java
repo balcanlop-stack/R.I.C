@@ -1,4 +1,4 @@
-package com.ric.ric.profesor.model;
+package com.ric.ric.model.profesor;
 
 import java.time.LocalDate;
 

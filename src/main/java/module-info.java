@@ -25,4 +25,5 @@ module com.ric.ric {
     exports com.ric.ric.model.profesor;
     exports com.ric.ric.dao.profesor;
     exports com.ric.ric.service.profesor;
+    opens com.ric.ric.dao.profesor to javafx.base;
 }

@@ -1,8 +1,8 @@
-package com.ric.ric.profesor.controller;
+package com.ric.ric.controller.profesor;
 
-import com.ric.ric.profesor.model.Alumno;
-import com.ric.ric.profesor.model.Grupo;
-import com.ric.ric.profesor.service.GrupoService;
+import com.ric.ric.model.profesor.Alumno;
+import com.ric.ric.model.profesor.Grupo;
+import com.ric.ric.service.profesor.GrupoService;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;

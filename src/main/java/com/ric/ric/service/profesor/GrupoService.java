@@ -1,9 +1,10 @@
-package com.ric.ric.profesor.service;
+package com.ric.ric.service.profesor;
 
-import com.ric.ric.profesor.dao.AlumnoDAO;
-import com.ric.ric.profesor.dao.GrupoDAO;
-import com.ric.ric.profesor.model.Alumno;
-import com.ric.ric.profesor.model.Grupo;
+import com.ric.ric.dao.profesor.AlumnoDAO;
+import com.ric.ric.dao.profesor.GrupoDAO;
+import com.ric.ric.database.ConexionDB;
+import com.ric.ric.model.profesor.Alumno;
+import com.ric.ric.model.profesor.Grupo;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -25,7 +26,20 @@ public class GrupoService {
     }
 
     /**
-     * Obtiene los grupos activos asignados por el director al profesor desde MySQL.
+     * Obtiene los grupos activos asignados por el director al profesor desde MySQL
+     * utilizando la conexión oficial compartida (ConexionDB).
+     */
+    public List<Grupo> obtenerGruposPorProfesor(int idProfesor) throws SQLException {
+        if (idProfesor <= 0) {
+            throw new IllegalArgumentException("El identificador del profesor no es válido.");
+        }
+        try (Connection conn = ConexionDB.obtenerConexion()) {
+            return obtenerGruposPorProfesor(conn, idProfesor);
+        }
+    }
+
+    /**
+     * Sobrecarga que reutiliza una conexión activa existente.
      */
     public List<Grupo> obtenerGruposPorProfesor(Connection conn, int idProfesor) throws SQLException {
         if (conn == null) {
@@ -38,8 +52,20 @@ public class GrupoService {
     }
 
     /**
-     * Obtiene la lista oficial de alumnos activos del grupo, validando primero
-     * que el grupo realmente esté asignado por el director a ese profesor.
+     * Obtiene la lista oficial de alumnos activos del grupo usando ConexionDB,
+     * validando primero que el grupo esté asignado por el director al profesor.
+     */
+    public List<Alumno> obtenerAlumnosPorGrupo(int idProfesor, int idGrupo) throws SQLException {
+        if (idProfesor <= 0 || idGrupo <= 0) {
+            throw new IllegalArgumentException("Los identificadores de profesor y grupo deben ser válidos.");
+        }
+        try (Connection conn = ConexionDB.obtenerConexion()) {
+            return obtenerAlumnosPorGrupo(conn, idProfesor, idGrupo);
+        }
+    }
+
+    /**
+     * Sobrecarga que reutiliza una conexión activa existente.
      */
     public List<Alumno> obtenerAlumnosPorGrupo(Connection conn, int idProfesor, int idGrupo) throws SQLException {
         if (conn == null) {

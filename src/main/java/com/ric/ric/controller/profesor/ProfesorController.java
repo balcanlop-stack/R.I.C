@@ -1,4 +1,4 @@
-package com.ric.ric.profesor.controller;
+package com.ric.ric.controller.profesor;
 
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;

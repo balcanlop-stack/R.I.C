@@ -1,4 +1,4 @@
-package com.ric.ric.profesor.model;
+package com.ric.ric.model.profesor;
 
 public class Grupo {
     private int id; // Corresponde a grupos.id_grupo
