@@ -9,6 +9,10 @@ import java.util.List;
 public class ConfiguracionEvaluacion {
 
     private Long id;
+    private Long idMateriaAsignada;
+    private Long idPeriodo;
+    private Long idUsuarioCreacion;
+
     private int version;
     private String materia;
     private String grupo;
@@ -17,6 +21,7 @@ public class ConfiguracionEvaluacion {
     private LocalDateTime fechaCreacion;
     private boolean vigente;
 
+    // Constructor anterior: se conserva por compatibilidad.
     public ConfiguracionEvaluacion(
             Long id,
             int version,
@@ -24,20 +29,82 @@ public class ConfiguracionEvaluacion {
             String grupo,
             List<CriterioEvaluacion> criterios,
             String profesorResponsable,
-            LocalDateTime fechaCreacion
-    ) {
+            LocalDateTime fechaCreacion) {
+
+        this(id, null, null, null, version, materia, grupo,
+                criterios, profesorResponsable, fechaCreacion, true);
+    }
+
+    // Constructor para persistencia en la base de datos.
+    public ConfiguracionEvaluacion(
+            Long id,
+            Long idMateriaAsignada,
+            Long idPeriodo,
+            Long idUsuarioCreacion,
+            int version,
+            String materia,
+            String grupo,
+            List<CriterioEvaluacion> criterios,
+            String profesorResponsable,
+            LocalDateTime fechaCreacion,
+            boolean vigente) {
+
         this.id = id;
+        this.idMateriaAsignada = idMateriaAsignada;
+        this.idPeriodo = idPeriodo;
+        this.idUsuarioCreacion = idUsuarioCreacion;
         this.version = version;
         this.materia = materia;
         this.grupo = grupo;
-        this.criterios = new ArrayList<>(criterios);
+        this.criterios = new ArrayList<>(
+                criterios == null ? Collections.emptyList() : criterios);
         this.profesorResponsable = profesorResponsable;
         this.fechaCreacion = fechaCreacion;
-        this.vigente = true;
+        this.vigente = vigente;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public void setId(Long id) {
+        if (id != null && id <= 0) {
+            throw new IllegalArgumentException("El ID debe ser positivo.");
+        }
+        this.id = id;
+    }
+
+    public Long getIdMateriaAsignada() {
+        return idMateriaAsignada;
+    }
+
+    public void setIdMateriaAsignada(Long idMateriaAsignada) {
+        if (idMateriaAsignada != null && idMateriaAsignada <= 0) {
+            throw new IllegalArgumentException("ID de materia asignada inválido.");
+        }
+        this.idMateriaAsignada = idMateriaAsignada;
+    }
+
+    public Long getIdPeriodo() {
+        return idPeriodo;
+    }
+
+    public void setIdPeriodo(Long idPeriodo) {
+        if (idPeriodo != null && idPeriodo <= 0) {
+            throw new IllegalArgumentException("ID de periodo inválido.");
+        }
+        this.idPeriodo = idPeriodo;
+    }
+
+    public Long getIdUsuarioCreacion() {
+        return idUsuarioCreacion;
+    }
+
+    public void setIdUsuarioCreacion(Long idUsuarioCreacion) {
+        if (idUsuarioCreacion != null && idUsuarioCreacion <= 0) {
+            throw new IllegalArgumentException("ID de usuario inválido.");
+        }
+        this.idUsuarioCreacion = idUsuarioCreacion;
     }
 
     public int getVersion() {

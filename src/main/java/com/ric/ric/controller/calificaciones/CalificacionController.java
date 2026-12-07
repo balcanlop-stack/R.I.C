@@ -16,27 +16,68 @@ public class CalificacionController {
         this.calificacionService = new CalificacionService();
     }
 
+    // ================================================
+    // REGISTRAR CALIFICACIÓN
+    // ================================================
+
     public Calificacion registrarCalificacion(
             BigDecimal puntaje,
             Actividad actividad,
             InscripcionAlumno inscripcion,
-            String profesorResponsable
+            Long idUsuarioResponsable
     ) {
+
         return calificacionService.registrarCalificacion(
                 puntaje,
                 actividad,
                 inscripcion,
-                profesorResponsable
+                idUsuarioResponsable
         );
     }
 
+    // ================================================
+    // MODIFICAR CALIFICACIÓN
+    // ================================================
+
+    public void modificarCalificacion(
+            Long idCalificacion,
+            BigDecimal nuevoPuntaje,
+            Long idUsuarioResponsable,
+            String motivo
+    ) {
+
+        calificacionService.modificarCalificacion(
+                idCalificacion,
+                nuevoPuntaje,
+                idUsuarioResponsable,
+                motivo
+        );
+    }
+
+    // ================================================
+    // MODIFICAR UTILIZANDO EL OBJETO CALIFICACIÓN
+    // ================================================
+
     public void modificarCalificacion(
             Calificacion calificacion,
-            BigDecimal nuevoPuntaje
+            BigDecimal nuevoPuntaje,
+            Long idUsuarioResponsable,
+            String motivo
     ) {
-        calificacionService.modificarCalificacion(
-                calificacion,
-                nuevoPuntaje
+
+        if (calificacion == null
+                || calificacion.getIdCalificacion() == null) {
+
+            throw new IllegalArgumentException(
+                    "La calificación debe estar registrada."
+            );
+        }
+
+        modificarCalificacion(
+                calificacion.getIdCalificacion(),
+                nuevoPuntaje,
+                idUsuarioResponsable,
+                motivo
         );
     }
 }
