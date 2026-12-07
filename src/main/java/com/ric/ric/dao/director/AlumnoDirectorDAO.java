@@ -68,8 +68,8 @@ public class AlumnoDirectorDAO {
                     sentencia.setNull(4, Types.DATE);
                 }
 
-                validarEstado(alumno.getEstado());
-                sentencia.setInt(5, alumno.getEstado());
+                // Estado compatible con BOOLEAN de MySQL
+                sentencia.setBoolean(5, alumno.getEstado());
 
                 sentencia.executeUpdate();
 
@@ -177,10 +177,8 @@ public class AlumnoDirectorDAO {
     // LISTAR ALUMNOS POR ESTADO
     // =====================================================
 
-    public List<AlumnoDirector> listarPorEstado(int estado)
+    public List<AlumnoDirector> listarPorEstado(boolean estado)
             throws SQLException {
-
-        validarEstado(estado);
 
         List<AlumnoDirector> alumnos = new ArrayList<>();
 
@@ -188,7 +186,7 @@ public class AlumnoDirectorDAO {
              PreparedStatement sentencia =
                      conexion.prepareStatement(LISTAR_POR_ESTADO)) {
 
-            sentencia.setInt(1, estado);
+            sentencia.setBoolean(1, estado);
 
             try (ResultSet resultado = sentencia.executeQuery()) {
 
@@ -225,7 +223,8 @@ public class AlumnoDirectorDAO {
             );
         }
 
-        alumno.setEstado(resultado.getInt("estado"));
+        // Recuperar el estado booleano desde MySQL
+        alumno.setEstado(resultado.getBoolean("estado"));
 
         Timestamp fechaRegistro =
                 resultado.getTimestamp("fecha_registro");
@@ -237,22 +236,5 @@ public class AlumnoDirectorDAO {
         }
 
         return alumno;
-    }
-
-
-    // =====================================================
-    // VALIDAR ESTADO DEL ALUMNO
-    // =====================================================
-
-    private void validarEstado(int estado) throws SQLException {
-
-        if (estado != AlumnoDirector.ACTIVO
-                && estado != AlumnoDirector.BAJA_TEMPORAL
-                && estado != AlumnoDirector.BAJA_DEFINITIVA) {
-
-            throw new SQLException(
-                    "El estado del alumno no es válido."
-            );
-        }
     }
 }

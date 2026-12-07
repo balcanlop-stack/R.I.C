@@ -5,10 +5,9 @@ import java.time.LocalDateTime;
 
 public class AlumnoDirector {
 
-    // Estados funcionales del alumno
-    public static final int ACTIVO = 1;
-    public static final int BAJA_TEMPORAL = 2;
-    public static final int BAJA_DEFINITIVA = 3;
+    // Estados compatibles con la base de datos
+    public static final boolean ACTIVO = true;
+    public static final boolean INACTIVO = false;
 
     // Atributos
     private Integer idAlumno;
@@ -16,7 +15,7 @@ public class AlumnoDirector {
     private String nombres;
     private String apellidos;
     private LocalDate fechaNacimiento;
-    private int estado;
+    private boolean estado = ACTIVO;
     private LocalDateTime fechaRegistro;
 
     // Constructor vacío
@@ -30,7 +29,7 @@ public class AlumnoDirector {
             String nombres,
             String apellidos,
             LocalDate fechaNacimiento,
-            int estado,
+            boolean estado,
             LocalDateTime fechaRegistro) {
 
         this.idAlumno = idAlumno;
@@ -84,11 +83,15 @@ public class AlumnoDirector {
         this.fechaNacimiento = fechaNacimiento;
     }
 
-    public int getEstado() {
+    public boolean getEstado() {
         return estado;
     }
 
-    public void setEstado(int estado) {
+    public boolean isEstado() {
+        return estado;
+    }
+
+    public void setEstado(boolean estado) {
         this.estado = estado;
     }
 
@@ -107,14 +110,10 @@ public class AlumnoDirector {
     }
 
     public boolean estaActivo() {
-        return estado == ACTIVO;
+        return estado;
     }
 
-    public boolean tieneBajaTemporal() {
-        return estado == BAJA_TEMPORAL;
-    }
-
-    public boolean tieneBajaDefinitiva() {
-        return estado == BAJA_DEFINITIVA;
+    public boolean estaInactivo() {
+        return !estado;
     }
 }

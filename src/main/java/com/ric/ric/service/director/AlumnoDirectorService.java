@@ -12,6 +12,12 @@ public class AlumnoDirectorService {
 
     private final AlumnoDirectorDAO alumnoDAO;
 
+    // Límites establecidos en la base de datos
+    private static final int MAX_MATRICULA = 30;
+    private static final int MAX_NOMBRES = 100;
+    private static final int MAX_APELLIDOS = 100;
+
+
     // =====================================================
     // CONSTRUCTORES
     // =====================================================
@@ -21,6 +27,7 @@ public class AlumnoDirectorService {
     }
 
     public AlumnoDirectorService(AlumnoDirectorDAO alumnoDAO) {
+
         if (alumnoDAO == null) {
             throw new IllegalArgumentException(
                     "El DAO de alumnos no puede ser nulo."
@@ -40,9 +47,15 @@ public class AlumnoDirectorService {
 
         validarAlumno(alumno);
 
+        // Normalizar los datos
+        alumno.setMatricula(alumno.getMatricula().trim());
+        alumno.setNombres(alumno.getNombres().trim());
+        alumno.setApellidos(alumno.getApellidos().trim());
+
+        // Comprobar que la matrícula no esté registrada
         Optional<AlumnoDirector> existente =
                 alumnoDAO.buscarPorMatricula(
-                        alumno.getMatricula().trim()
+                        alumno.getMatricula()
                 );
 
         if (existente.isPresent()) {
@@ -51,9 +64,8 @@ public class AlumnoDirectorService {
             );
         }
 
-        alumno.setMatricula(alumno.getMatricula().trim());
-        alumno.setNombres(alumno.getNombres().trim());
-        alumno.setApellidos(alumno.getApellidos().trim());
+        // Todo alumno nuevo se registra como activo
+        alumno.setEstado(AlumnoDirector.ACTIVO);
 
         return alumnoDAO.guardar(alumno);
     }
@@ -89,7 +101,15 @@ public class AlumnoDirectorService {
             );
         }
 
-        return alumnoDAO.buscarPorMatricula(matricula.trim());
+        matricula = matricula.trim();
+
+        if (matricula.length() > MAX_MATRICULA) {
+            throw new IllegalArgumentException(
+                    "La matrícula no puede superar los 30 caracteres."
+            );
+        }
+
+        return alumnoDAO.buscarPorMatricula(matricula);
     }
 
 
@@ -108,19 +128,32 @@ public class AlumnoDirectorService {
     // LISTAR ALUMNOS POR ESTADO
     // =====================================================
 
-    public List<AlumnoDirector> listarAlumnosPorEstado(int estado)
-            throws SQLException {
-
-        if (estado != AlumnoDirector.ACTIVO
-                && estado != AlumnoDirector.BAJA_TEMPORAL
-                && estado != AlumnoDirector.BAJA_DEFINITIVA) {
-
-            throw new IllegalArgumentException(
-                    "El estado solicitado no es válido."
-            );
-        }
+    public List<AlumnoDirector> listarAlumnosPorEstado(
+            boolean estado) throws SQLException {
 
         return alumnoDAO.listarPorEstado(estado);
+    }
+
+
+    // =====================================================
+    // LISTAR ALUMNOS ACTIVOS
+    // =====================================================
+
+    public List<AlumnoDirector> listarAlumnosActivos()
+            throws SQLException {
+
+        return listarAlumnosPorEstado(AlumnoDirector.ACTIVO);
+    }
+
+
+    // =====================================================
+    // LISTAR ALUMNOS INACTIVOS
+    // =====================================================
+
+    public List<AlumnoDirector> listarAlumnosInactivos()
+            throws SQLException {
+
+        return listarAlumnosPorEstado(AlumnoDirector.INACTIVO);
     }
 
 
@@ -145,12 +178,24 @@ public class AlumnoDirectorService {
             );
         }
 
+        if (alumno.getMatricula().trim().length() > MAX_MATRICULA) {
+            throw new IllegalArgumentException(
+                    "La matrícula no puede superar los 30 caracteres."
+            );
+        }
+
         // Validar nombres
         if (alumno.getNombres() == null
                 || alumno.getNombres().isBlank()) {
 
             throw new IllegalArgumentException(
                     "Los nombres del alumno son obligatorios."
+            );
+        }
+
+        if (alumno.getNombres().trim().length() > MAX_NOMBRES) {
+            throw new IllegalArgumentException(
+                    "Los nombres no pueden superar los 100 caracteres."
             );
         }
 
@@ -163,24 +208,18 @@ public class AlumnoDirectorService {
             );
         }
 
+        if (alumno.getApellidos().trim().length() > MAX_APELLIDOS) {
+            throw new IllegalArgumentException(
+                    "Los apellidos no pueden superar los 100 caracteres."
+            );
+        }
+
         // Validar fecha de nacimiento
         if (alumno.getFechaNacimiento() != null
                 && alumno.getFechaNacimiento().isAfter(LocalDate.now())) {
 
             throw new IllegalArgumentException(
                     "La fecha de nacimiento no puede ser futura."
-            );
-        }
-
-        // Validar estado
-        int estado = alumno.getEstado();
-
-        if (estado != AlumnoDirector.ACTIVO
-                && estado != AlumnoDirector.BAJA_TEMPORAL
-                && estado != AlumnoDirector.BAJA_DEFINITIVA) {
-
-            throw new IllegalArgumentException(
-                    "El estado del alumno no es válido."
             );
         }
     }
