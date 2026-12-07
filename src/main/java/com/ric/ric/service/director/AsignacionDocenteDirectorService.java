@@ -3,6 +3,7 @@ package com.ric.ric.service.director;
 import com.ric.ric.dao.director.AsignacionDocenteDirectorDAO;
 import com.ric.ric.dao.director.ProfesorDirectorDAO;
 import com.ric.ric.dao.director.GrupoDirectorDAO;
+import com.ric.ric.dao.director.MateriaAsignadaDirectorDAO;
 
 import com.ric.ric.database.ConexionDB;
 
@@ -31,9 +32,11 @@ public class AsignacionDocenteDirectorService {
 
     private final GrupoDirectorDAO grupoDAO;
 
+    private final MateriaAsignadaDirectorDAO materiaAsignadaDAO;
+
 
     // =====================================================
-    // CONSTRUCTORES
+    // CONSTRUCTOR PREDETERMINADO
     // =====================================================
 
     public AsignacionDocenteDirectorService() {
@@ -41,14 +44,39 @@ public class AsignacionDocenteDirectorService {
         this(
                 new AsignacionDocenteDirectorDAO(),
                 new ProfesorDirectorDAO(),
-                new GrupoDirectorDAO()
+                new GrupoDirectorDAO(),
+                new MateriaAsignadaDirectorDAO()
         );
     }
+
+
+    // =====================================================
+    // CONSTRUCTOR COMPATIBLE CON LA VERSION ANTERIOR
+    // =====================================================
 
     public AsignacionDocenteDirectorService(
             AsignacionDocenteDirectorDAO asignacionDAO,
             ProfesorDirectorDAO profesorDAO,
             GrupoDirectorDAO grupoDAO) {
+
+        this(
+                asignacionDAO,
+                profesorDAO,
+                grupoDAO,
+                new MateriaAsignadaDirectorDAO()
+        );
+    }
+
+
+    // =====================================================
+    // CONSTRUCTOR COMPLETO
+    // =====================================================
+
+    public AsignacionDocenteDirectorService(
+            AsignacionDocenteDirectorDAO asignacionDAO,
+            ProfesorDirectorDAO profesorDAO,
+            GrupoDirectorDAO grupoDAO,
+            MateriaAsignadaDirectorDAO materiaAsignadaDAO) {
 
         this.asignacionDAO = Objects.requireNonNull(
                 asignacionDAO,
@@ -63,6 +91,11 @@ public class AsignacionDocenteDirectorService {
         this.grupoDAO = Objects.requireNonNull(
                 grupoDAO,
                 "El DAO de grupos es obligatorio."
+        );
+
+        this.materiaAsignadaDAO = Objects.requireNonNull(
+                materiaAsignadaDAO,
+                "El DAO de materias asignadas es obligatorio."
         );
     }
 
@@ -443,7 +476,10 @@ public class AsignacionDocenteDirectorService {
                     );
                 }
 
-                if (asignacionDAO.tieneMateriasPendientes(
+                // Consultar las materias mediante
+                // su DAO correspondiente.
+
+                if (materiaAsignadaDAO.tieneMateriasPendientes(
                         conexion,
                         idAsignacion)) {
 
@@ -574,7 +610,10 @@ public class AsignacionDocenteDirectorService {
                     );
                 }
 
-                if (asignacionDAO.tieneMateriasPendientes(
+                // Consultar materias pendientes
+                // dentro de la misma transaccion.
+
+                if (materiaAsignadaDAO.tieneMateriasPendientes(
                         conexion,
                         idAsignacion)) {
 
@@ -831,6 +870,28 @@ public class AsignacionDocenteDirectorService {
 
 
     // =====================================================
+    // CONSULTAR SI TIENE MATERIAS PENDIENTES
+    //
+    // Metodo disponible para los futuros Controllers.
+    // No sustituye la validacion transaccional.
+    // =====================================================
+
+    public boolean tieneMateriasPendientes(
+            int idAsignacion)
+            throws SQLException {
+
+        validarId(
+                idAsignacion,
+                "asignación"
+        );
+
+        return materiaAsignadaDAO.tieneMateriasPendientes(
+                idAsignacion
+        );
+    }
+
+
+    // =====================================================
     // OBTENER PROFESOR BLOQUEADO
     // =====================================================
 
@@ -943,7 +1004,11 @@ public class AsignacionDocenteDirectorService {
             AsignacionDocenteDirector actual)
             throws SQLException {
 
-        if (referencia.getIdProfesor()
+        if (!Objects.equals(
+                referencia.getIdAsignacion(),
+                actual.getIdAsignacion())
+
+                || referencia.getIdProfesor()
                 != actual.getIdProfesor()
 
                 || referencia.getIdGrupo()
@@ -1021,6 +1086,8 @@ public class AsignacionDocenteDirectorService {
 
     // =====================================================
     // PROTEGER INTERVALOS HISTORICOS DE MATERIAS
+    //
+    // La consulta SQL pertenece al DAO de materias.
     // =====================================================
 
     private void validarFechasMateriasHistoricas(
@@ -1029,53 +1096,25 @@ public class AsignacionDocenteDirectorService {
             LocalDate fechaFin)
             throws SQLException {
 
-        String consulta = """
-                SELECT id_materia_asignada
-                FROM materias_asignadas
-                WHERE id_asignacion = ?
-                  AND estado = 3
-                  AND (
-                      fecha_asignacion > ?
-                      OR fecha_fin IS NULL
-                      OR fecha_fin > ?
-                  )
-                LIMIT 1
-                FOR UPDATE
-                """;
+        if (materiaAsignadaDAO
+                .existenMateriasHistoricasFueraDeFecha(
+                        conexion,
+                        idAsignacion,
+                        fechaFin)) {
 
-        try (var sentencia =
-                     conexion.prepareStatement(consulta)) {
-
-            sentencia.setInt(1, idAsignacion);
-
-            sentencia.setDate(
-                    2,
-                    java.sql.Date.valueOf(fechaFin)
+            throw new IllegalArgumentException(
+                    "La fecha de finalización entra "
+                            + "en conflicto con el historial "
+                            + "de las materias asignadas."
             );
-
-            sentencia.setDate(
-                    3,
-                    java.sql.Date.valueOf(fechaFin)
-            );
-
-            try (var resultado =
-                         sentencia.executeQuery()) {
-
-                if (resultado.next()) {
-
-                    throw new IllegalArgumentException(
-                            "La fecha de finalización entra "
-                                    + "en conflicto con el historial "
-                                    + "de las materias asignadas."
-                    );
-                }
-            }
         }
     }
 
 
     // =====================================================
     // PROTEGER HISTORIAL AL CANCELAR
+    //
+    // La consulta SQL pertenece al DAO de materias.
     // =====================================================
 
     private void validarCancelacionSinMateriasHistoricas(
@@ -1083,31 +1122,14 @@ public class AsignacionDocenteDirectorService {
             int idAsignacion)
             throws SQLException {
 
-        String consulta = """
-                SELECT id_materia_asignada
-                FROM materias_asignadas
-                WHERE id_asignacion = ?
-                  AND estado = 3
-                LIMIT 1
-                FOR UPDATE
-                """;
+        if (materiaAsignadaDAO.tieneMateriasHistoricas(
+                conexion,
+                idAsignacion)) {
 
-        try (var sentencia =
-                     conexion.prepareStatement(consulta)) {
-
-            sentencia.setInt(1, idAsignacion);
-
-            try (var resultado =
-                         sentencia.executeQuery()) {
-
-                if (resultado.next()) {
-
-                    throw new IllegalArgumentException(
-                            "No se puede cancelar una asignación "
-                                    + "que contiene materias históricas."
-                    );
-                }
-            }
+            throw new IllegalArgumentException(
+                    "No se puede cancelar una asignación "
+                            + "que contiene materias históricas."
+            );
         }
     }
 
